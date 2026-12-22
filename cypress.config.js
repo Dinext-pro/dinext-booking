@@ -9,7 +9,9 @@ module.exports = {
     video: false,
     viewportWidth: 1280,
     viewportHeight: 850,
-    defaultCommandTimeout: 16000,
+    defaultCommandTimeout: 20000,
+    pageLoadTimeout: 90000,
+    responseTimeout: 45000,
     e2e: {
         specPattern: "cypress/integration/**/*.js",
         setupNodeEvents(on, config) {

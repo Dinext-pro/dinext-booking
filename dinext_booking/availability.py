@@ -71,6 +71,10 @@ class Occupancy:
         self.assets = {
             a.name: a.status for a in query("Asset", "name", assets, ["name", "status"])
         }
+        for repair in query("Asset Repair", "asset", assets, ["asset"], where=lambda t: (
+            (t.repair_status == "Pending") & (t.docstatus < 2)
+        )):
+            self.assets[repair.asset] = "In Maintenance"
 
     def active_positions(self, name, start, end, *, ignore_versions=()):
         for item in self.positions[name]:

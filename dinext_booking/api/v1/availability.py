@@ -84,7 +84,7 @@ def suggest_group(location: str, starts_at: str, ends_at: str, users, resource_t
     choices = []
     for member in users:
         other = Access(member)
-        eligible = [n for n, doc in resources.items() if other.can("View", location, doc) and other.can("Book", location, doc)]
+        eligible = [n for n, doc in resources.items() if other.can("View", doc.booking_location, doc) and other.can("Book", doc.booking_location, doc)]
         if not eligible:
             return []
         origin = shapes.get(choices[0]["resource"], {}) if choices else {}

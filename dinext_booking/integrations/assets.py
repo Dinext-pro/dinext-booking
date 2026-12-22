@@ -27,3 +27,19 @@ def flag_conflicts(doc, method=None):
 def flag_repair(doc, method=None):
     if doc.repair_status == "Pending" and doc.has_value_changed("repair_status"):
         _flag(doc.asset, f"{doc.name}:{doc.modified}")
+
+
+
+@frappe.whitelist(methods=["GET"])
+def asset_context(asset: str):
+    from dinext_booking.access import Access
+    from dinext_booking.core import actor
+
+    user = actor()
+    frappe.has_permission("Asset", "read", doc=asset, user=user, throw=True)
+    name = frappe.db.get_value("DN Resource", {"asset":asset,"enabled":1}, "name")
+    if not name:
+        return None
+    resource = frappe.get_doc("DN Resource",name)
+    Access(user).require("View",resource.booking_location,resource)
+    return {"resource":name,"location":resource.booking_location,"label":resource.display_name}

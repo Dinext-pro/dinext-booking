@@ -4,7 +4,7 @@ set -euo pipefail
 : "${GITHUB_WORKSPACE:?}"
 artifacts="$RUNNER_TEMP/booking-acceptance"
 mkdir -p "$artifacts"
-bench init --frappe-path https://github.com/Dinext-pro/dinext_platform.git --frappe-branch dinext/main/v15 --skip-assets "$RUNNER_TEMP/booking-bench"
+bench init --frappe-path https://github.com/Dinext-pro/dinext_platform.git --frappe-branch dinext/main/v15 --skip-redis-config-generation --skip-assets "$RUNNER_TEMP/booking-bench"
 cd "$RUNNER_TEMP/booking-bench"
 bench set-config -g redis_cache redis://127.0.0.1:6379/0
 bench set-config -g redis_queue redis://127.0.0.1:6379/1

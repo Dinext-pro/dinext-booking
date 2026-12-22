@@ -166,6 +166,15 @@ def command(operation, who, request_id, body, perform, *, users=()):
 
 def _command(operation, who, request_id, key, payload_digest, perform, users):
     lock_many("User", {who, *users})
+
+    def previous_result():
+        existing = row("DN Booking Command", key)
+        if existing.operation != operation or existing.digest != payload_digest:
+            fail("REQUEST_REUSED", _("This request identifier was used with different parameters."))
+        return json_value(existing.result)
+
+    if frappe.db.exists("DN Booking Command", key):
+        return previous_result()
     try:
         with writing():
             receipt = frappe.get_doc({
@@ -176,10 +185,7 @@ def _command(operation, who, request_id, key, payload_digest, perform, users):
     except frappe.DuplicateEntryError:
         # A locking read of a missing key would take a gap lock in InnoDB and
         # would compete with other inserts into the command table.
-        existing = row("DN Booking Command", key)
-        if existing.operation != operation or existing.digest != payload_digest:
-            fail("REQUEST_REUSED", _("This request identifier was used with different parameters."))
-        return json_value(existing.result)
+        return previous_result()
     outcome = perform()
     change("DN Booking Command", receipt.name, result=stable_json(outcome))
     return outcome

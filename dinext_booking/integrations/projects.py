@@ -2,7 +2,6 @@
 
 import frappe
 from dinext_booking.i18n import _
-from frappe.utils import getdate
 
 from dinext_booking.core import actor, insert, settings
 
@@ -13,27 +12,19 @@ def enabled():
     return settings().enable_projects and "dinext_projects" in frappe.get_installed_apps()
 
 
-def _project_rows(projects=None, member=None):
-    fields = ["parent", "pt_participant", "pt_participant_type"]
-    meta = frappe.get_meta(TABLE)
-    date_fields = [k for k in ("pt_from_date", "pt_to_date") if meta.has_field(k)]
-    filters = {"parenttype": "Project"}
-    if projects:
-        filters["parent"] = ("in", projects)
-    if member:
-        filters["pt_participant"] = member
-    data = frappe.get_all(TABLE, filters=filters, fields=fields + date_fields)
-    day = getdate()
-    return [r for r in data if r.pt_participant_type in (None, "", "User") and (
-        not r.get("pt_from_date") or r.pt_from_date <= day
-    ) and (not r.get("pt_to_date") or r.pt_to_date >= day)]
+def _members(project):
+    from dinext_projects.workflow_candidates import ACTIVE_PROJECT_PARTICIPANTS, resolve_approvers
+
+    return resolve_approvers(frappe.get_doc("Project",project), None, ACTIVE_PROJECT_PARTICIPANTS)
 
 
 def my_projects(user):
     if not enabled():
         return set()
-    return {r.parent for r in _project_rows(member=user)
-            if frappe.has_permission("Project", "read", doc=r.parent, user=user)}
+    projects = frappe.get_all(TABLE, filters={"parenttype": "Project", "pt_participant": user},
+                              pluck="parent", distinct=True)
+    return {project for project in projects if frappe.has_permission("Project", "read", doc=project, user=user)
+            and user in _members(project)}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -41,10 +32,8 @@ def team(project: str):
     user = actor()
     if not enabled() or not frappe.has_permission("Project", "read", doc=project, user=user):
         frappe.throw(_("The selected project is unavailable."), frappe.PermissionError)
-    return [{"id": u, "label": frappe.db.get_value("User", u, "full_name")} for u in sorted({
-        row.pt_participant for row in _project_rows([project])
-        if row.pt_participant and frappe.db.exists("User", {"name": row.pt_participant, "enabled": 1})
-    })]
+    return [{"id": user, "label": frappe.db.get_value("User", user, "full_name")}
+            for user in _members(project)]
 
 
 @frappe.whitelist(methods=["POST"])

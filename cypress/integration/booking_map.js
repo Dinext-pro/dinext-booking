@@ -9,7 +9,11 @@ const chooseSlot=()=>{
 };
 
 before(()=>cy.task("seedBooking",null,{log:false,timeout:100000}).then(fixture=>{data=fixture;}));
-after(()=>{if(data)cy.task("cleanupBooking",data,{log:false,timeout:100000});});
+after(()=>{if(data){
+    const {password: unusedPassword, ...references} = data;
+    cy.task("cleanupBooking",references,{log:false,timeout:100000});
+}});
+
 
 it("AT-12 shows the map to the authorized portal user without Employee",()=>{
     cy.login(data.portal,data.password);

@@ -189,6 +189,23 @@
       <p>{{ __("Return by") }} · {{ formatTime(item.return_by,zone) }}</p>
     </article>
   </section>
+  <section v-if="view==='assignments'" class="dn-records">
+    <h2>{{ __("Assigned resources") }}</h2>
+    <p v-if="!assignments.length" class="dn-empty">{{ __("You have no assigned resources.") }}</p>
+    <article v-for="item in assignments" :key="item.id" class="dn-record">
+      <header><strong>{{ item.label }}</strong><span>{{ item.location }}</span></header>
+      <p>{{ formatTime(item.starts_at,zone) }} – {{ formatTime(item.ends_at,zone) || __("Without end date") }}</p>
+      <form class="dn-pills" @submit.prevent="releaseAssignment(item)">
+        <label>{{ __("Start") }}<input type="datetime-local" v-model="releaseStart" required></label>
+        <label>{{ __("End") }}<input type="datetime-local" v-model="releaseEnd" required></label>
+        <button type="submit">{{ __("Open for booking") }}</button>
+      </form>
+      <ul><li v-for="part in item.releases" :key="part.id">
+        {{ formatTime(part.starts_at,zone) }} – {{ formatTime(part.ends_at,zone) }}
+        <button type="button" @click="revokeAssignment(part.id)">{{ __("Withdraw release") }}</button>
+      </li></ul>
+    </article>
+  </section>
   <section v-if="view==='qr' && qr" class="dn-records">
     <h2>{{ qr.label }}</h2>
     <p v-if="!qr.items.length">{{ __("No active booking was found for this resource.") }}</p>
@@ -207,19 +224,22 @@ import {__, call, datetimeParts, formatTime, futureDefault, post, requestId} fro
 const params = new URL(window.location.href).searchParams;
 const eventId = params.get("event");
 const projectId = params.get("project");
+const assetId = params.get("asset");
+let initialResource = "";
 const path = window.location.pathname;
 const token = path.includes("/booking/resource/") ? decodeURIComponent(path.split("/").pop() || "") : "";
-const views: Record<string, string> = {my:"my", waitlist:"queue", equipment:"equipment", favorites:"favorites", resource:"qr", reservation:"my"};
+const views: Record<string, string> = {my:"my", waitlist:"queue", assignments:"assignments", equipment:"equipment", favorites:"favorites", resource:"qr", reservation:"my"};
 const view = ref(views[path.split("/")[2]] || "map");
 const tabs = [{id:"map",label:__("Map")},{id:"list",label:__("List")},{id:"schedule",label:__("Schedule")},
     {id:"calendar",label:__("Calendar")},{id:"my",label:__("My bookings")},{id:"favorites",label:__("Favorites")},
-    {id:"queue",label:__("Waiting list")},{id:"equipment",label:__("Equipment")}];
+    {id:"queue",label:__("Waiting list")},{id:"assignments",label:__("Assigned resources")},{id:"equipment",label:__("Equipment")}];
 const states = ["free","mine","busy","held","assigned","partial","unavailable"];
 const labels: Record<string,string> = {free:__("Free"),mine:__("My booking"),busy:__("Busy"),held:__("On hold"),
     assigned:__("Assigned"),partial:__("Partly busy"),unavailable:__("Unavailable")};
 const stateLabel = (key: string) => labels[key] || labels.unavailable;
 const resources = ref<any[]>([]), locations = ref<any[]>([]), bookings = ref<any[]>([]), bundle = ref<any[]>([]);
 const queue = ref<any[]>([]), equipment = ref<any[]>([]), team = ref<any[]>([]), favoriteIds = ref<string[]>([]);
+const assignments = ref<any[]>([]), releaseStart = ref(""), releaseEnd = ref("");
 const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string>>({});
 const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
 const location = ref(""), category = ref(""), purpose = ref(""), originLabel = ref(""), editing = ref("");
@@ -288,7 +308,7 @@ async function reload() {
             call("resources.search",{location:args.location})
         ]);
         if(id!==generation || args.location!==location.value) return;
-        const previous=selected.value?.id;
+        const previous=selected.value?.id || initialResource;
         const richer=new Map(catalog.resources.map((r:any)=>[r.id,r]));
         resources.value=available.resources.map((r:any)=>({...r,...(richer.get(r.id)||{}),state:r.state,occupants:r.occupants}));
         selected.value=resources.value.find(r=>r.id===previous)||null;
@@ -301,6 +321,7 @@ async function reload() {
 
 async function reloadTab() {
     if(view.value==="my" || view.value==="calendar") bookings.value=await call("bookings.list_my");
+    if(view.value==="assignments") assignments.value=await call("assignments.list_my");
     if(view.value==="queue") queue.value=await call("waitlist.list_my");
     if(view.value==="equipment") equipment.value=await call("equipment.list_my");
     if(view.value==="qr" && token) qr.value=await call("bookings.get_qr",{qr_token:token});
@@ -388,6 +409,13 @@ async function checkIn(item:string){await run(async()=>{
 async function checkOut(item:string){await run(async()=>{
     await post("bookings.check_out",{item,request_id:requestId()});await reloadTab();
 },__("The remaining time was released."));}
+async function releaseAssignment(item:any){await run(async()=>{
+    await post("assignments.release",{assignment:item.id,starts_at:releaseStart.value,ends_at:releaseEnd.value,request_id:requestId()});
+    await reloadTab();
+},__("The assigned resource is open for booking."));}
+async function revokeAssignment(release:string){await run(async()=>{
+    await post("assignments.revoke",{release,request_id:requestId()});await reloadTab();
+});}
 async function respond(entry:string,accept:number){await run(async()=>{
     await post("waitlist.respond",{entry,accept,request_id:requestId()});await reloadTab();
 });}
@@ -415,6 +443,10 @@ onMounted(async()=>{
             start.value=datetimeParts(info.starts_at,zone.value); if(info.ends_at)end.value=datetimeParts(info.ends_at,zone.value);
         }
         if(projectId && flags.projects){originLabel.value=projectId;team.value=await call("dinext_booking.integrations.projects.team",{project:projectId});}
+        if(assetId){
+            const info=await call("dinext_booking.integrations.assets.asset_context",{asset:assetId});
+            if(info){location.value=info.location;originLabel.value=info.label;initialResource=info.resource;}
+        }
         if(!isSearch.value)await reloadTab();
     });
     if(isSearch.value)await reload();

@@ -65,6 +65,10 @@ def cleanup(data):
         not re.fullmatch(r"booking-[a-f0-9]{12}@example\.invalid", u) for u in users
     ):
         frappe.throw("Refusing to remove data outside the synthetic booking fixture.", frappe.PermissionError)
+    def remove_doc(doctype, name):
+        if frappe.db.exists(doctype, name):
+            frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)
+
     with writing():
         pending = frappe.get_all("DN Booking", filters={"organizer": ("in", users)}, pluck="name")
         for doctype, filters in (
@@ -88,11 +92,11 @@ def cleanup(data):
                 frappe.db.after_commit.add(lambda path=path: path.unlink(missing_ok=True))
             frappe.delete_doc("DN Floor Plan", plan, ignore_permissions=True, force=True)
         type_name = frappe.db.get_value("DN Resource", resource, "resource_type")
-        frappe.delete_doc_if_exists("DN Resource", resource, ignore_permissions=True, force=True)
+        remove_doc("DN Resource", resource)
         if type_name:
-            frappe.delete_doc_if_exists("DN Resource Type", type_name, ignore_permissions=True, force=True)
-        frappe.delete_doc_if_exists("DN Booking Location", location, ignore_permissions=True, force=True)
-        frappe.delete_doc_if_exists("Location", location, ignore_permissions=True, force=True)
+            remove_doc("DN Resource Type", type_name)
+        remove_doc("DN Booking Location", location)
+        remove_doc("Location", location)
         for user in users:
-            frappe.delete_doc_if_exists("User", user, ignore_permissions=True, force=True)
+            remove_doc("User", user)
     return True

@@ -42,5 +42,5 @@
   "permissions": [],
   "sort_field": "modified",
   "sort_order": "DESC",
-  "autoname": "hash"
+  "autoname": "Prompt"
 }

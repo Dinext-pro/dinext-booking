@@ -26,6 +26,7 @@ website_route_rules = [
     {"from_route": "/booking/reservation/<booking_name>", "to_route": "booking"},
     {"from_route": "/booking/resource/<qr_code>", "to_route": "booking"},
     {"from_route": "/booking/equipment", "to_route": "booking"},
+    {"from_route": "/booking/assignments", "to_route": "booking"},
     {"from_route": "/booking/waitlist", "to_route": "booking"},
     {"from_route": "/booking/favorites", "to_route": "booking"},
 ]
@@ -36,6 +37,8 @@ doc_events = {
         "validate": "dinext_booking.integrations.calendar.update_event",
         "on_trash": "dinext_booking.integrations.calendar.block_event_delete",
     },
+    "DN Booking Grant": {"on_update": "dinext_booking.jobs.schedule_access_change",
+                         "after_delete": "dinext_booking.jobs.schedule_access_change"},
     "Asset": {"on_update": "dinext_booking.integrations.assets.flag_conflicts"},
     "Asset Repair": {"on_update": "dinext_booking.integrations.assets.flag_repair"},
 }
@@ -46,6 +49,7 @@ scheduler_events = {
         "dinext_booking.jobs.reconcile_use",
         "dinext_booking.notifications.drain",
     ]},
+    "hourly": ["dinext_booking.jobs.reconcile_access"],
     "daily": ["dinext_booking.jobs.cleanup"],
 }
 

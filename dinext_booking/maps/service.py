@@ -8,7 +8,7 @@ from PIL import Image
 from io import BytesIO
 
 from dinext_booking.core import change, fail, insert, json_value, now, row, save, settings, stable_json
-from dinext_booking.catalog import capabilities, visible_resources
+from dinext_booking.catalog import capabilities, location_tree, visible_resources
 from dinext_booking.policies import locations
 from .geometry import check_geometry, validate_interactive_overlap
 
@@ -112,6 +112,7 @@ def validate_objects(doc, objects, layers, *, publishing=False):
     if len({item["object_key"] for item in result}) != len(result):
         frappe.throw(_("Plan object identifiers must be unique."))
     mapped = set()
+    allowed_places = set(location_tree(doc.booking_location))
     target_ids = {r["resource"] for r in result if r["resource"]}
     resources = {r.name: r for r in frappe.get_all("DN Resource", filters={"name": ("in", target_ids)},
                  fields=["name", "resource_type", "booking_location", "enabled"])} if target_ids else {}
@@ -120,12 +121,12 @@ def validate_objects(doc, objects, layers, *, publishing=False):
         if item["layer_key"] and item["layer_key"] not in layer_keys:
             frappe.throw(_("Select an existing layer for each object."))
         zone = item.get("zone")
-        if zone and doc.booking_location not in {p.name for p in locations(zone)}:
+        if zone and zone not in allowed_places:
             frappe.throw(_("Plan zones must belong to the location."))
         if not shape_id:
             continue
         resource = resources.get(shape_id)
-        if not resource or not resource.enabled or resource.booking_location != doc.booking_location or (
+        if not resource or not resource.enabled or resource.booking_location not in allowed_places or (
             "Map" not in capabilities(resource.resource_type)
         ):
             frappe.throw(_("A mapped resource is unavailable in this location."))

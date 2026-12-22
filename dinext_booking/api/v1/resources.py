@@ -41,3 +41,21 @@ def bulk_create(location: str, resource_type: str, items, request_id: str):
             for row in records
         ]]
     return command("bulk_resources", scope.user, request_id, [location, resource_type, records], perform)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_qr(resource: str):
+    from io import BytesIO
+    from urllib.parse import quote
+    import pyqrcode
+
+    scope = Access(actor())
+    doc = frappe.get_doc("DN Resource", resource)
+    scope.require("Manage Resources", doc.booking_location, doc)
+    if "QR" not in capabilities(doc.resource_type):
+        frappe.throw(_("Enable QR for this resource type."))
+    target = frappe.utils.get_url("/booking/resource/" + quote(doc.qr_token,safe=""))
+    output = BytesIO()
+    pyqrcode.create(target).svg(output,scale=4,quiet_zone=4)
+    frappe.local.response.update({"filename": "booking-qr.svg", "filecontent":output.getvalue(),
+                                  "type":"download","display_content_as":"inline"})

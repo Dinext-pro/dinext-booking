@@ -109,19 +109,29 @@ def allowed_locations(scope):
     return result
 
 
+def location_tree(name):
+    profile = frappe.get_cached_doc("DN Booking Location", name)
+    root = frappe.get_cached_doc("Location", profile.location)
+    physical = frappe.get_all("Location", filters={"lft": (">=",root.lft), "rgt": ("<=",root.rgt)}, pluck="name")
+    return frappe.get_all("DN Booking Location", filters={"location": ("in",physical),"enabled":1}, pluck="name")
+
+
 def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=None):
-    scope.require("View", location) if not frappe.db.exists("DN Booking Location", location) else None
-    filters = {"booking_location": location, "enabled": 1}
+    if not frappe.db.exists("DN Booking Location", location):
+        scope.require("View", location)
+        return []
+    places = location_tree(location)
+    filters = {"booking_location": ("in", places), "enabled": 1}
     if resource_type:
         filters["resource_type"] = resource_type
     if capacity:
         filters["capacity"] = (">=", capacity)
-    ancestors = locations(location)
+    roots = {place: locations(place) for place in places}
     records = frappe.get_all("DN Resource", filters=filters, fields=[
         "name", "resource_code", "display_name", "resource_type", "booking_location", "capacity",
         "operational_status", "asset", "pickup_location", "policy", "enabled",
     ], order_by="display_name asc")
-    visible = [r for r in records if scope.can("View", location, r, ancestors=ancestors) and
+    visible = [r for r in records if scope.can("View", r.booking_location, r, ancestors=roots[r.booking_location]) and
                frappe.get_cached_value("DN Resource Type", r.resource_type, "enabled")]
     return visible[:limit] if limit else visible
 
