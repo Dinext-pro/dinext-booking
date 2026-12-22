@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from datetime import timedelta
-from itertools import combinations
 
 import frappe
 from dinext_booking.i18n import _
@@ -265,7 +264,7 @@ def finish_request(request_name, outcome, *, user=None, locked=False):
                     values["status"] = "Cancelled"
                 change("DN Booking", booking.name, **values)
             log_booking(booking.name, outcome, user or r.organizer)
-            publish(booking.name, outcome, version.name)
+            publish(booking.name, outcome, version.name, version=version.name)
         approvals.close_reviews(request_name)
     change("DN Booking Request", r.name, status=outcome)
     return outcome
@@ -292,9 +291,9 @@ def create(data, request_id):
 
 def move(booking, data, request_id):
     who = actor()
-    parsed = normalized(data, who)
-    visible, _, _ = require_booking(who, booking, mutate=True)
-    owner = visible.organizer
+    current, _, _ = require_booking(who, booking, mutate=True)
+    owner = current.organizer
+    parsed = normalized(data, owner)
 
     def perform():
         b, _, _ = require_booking(who, booking, mutate=True, lock=True)
@@ -305,6 +304,15 @@ def move(booking, data, request_id):
     return command("move", who, request_id, [booking, parsed], perform, users={
         owner, *(i["beneficiary"] for i in parsed["items"]),
     })
+
+
+def withdraw_move(who, booking):
+    current, _, _ = require_booking(who, booking, mutate=True, lock=True)
+    if not current.active_version or not current.proposed_version:
+        fail("NO_PENDING_MOVE", _("There is no pending move to withdraw."))
+    proposal = row("DN Booking Version", current.proposed_version)
+    finish_request(proposal.request, "Cancelled", user=who)
+    return {"booking": booking, "status": current.status}
 
 
 def status_from_items(booking):
@@ -325,7 +333,7 @@ def status_from_items(booking):
 
 
 def cancel_booking(who, booking, *, selected=None, keep_event=False, from_event=False):
-    from .integrations.calendar import cancel_event
+    from .integrations.calendar import cancel_event, reconcile_cancelled_items
     from .notifications import publish
 
     b, items, admin = require_booking(who, booking, mutate=True, lock=True)
@@ -348,8 +356,11 @@ def cancel_booking(who, booking, *, selected=None, keep_event=False, from_event=
         if item.status not in av.CUSTODY and item.status not in TERMINAL:
             change("DN Booking Item", item.name, status="Cancelled", completed_at=now())
     state = status_from_items(booking)
-    if not selected and not from_event:
-        cancel_event(b, who, keep_event=keep_event)
+    if not from_event:
+        if not selected:
+            cancel_event(b, who, keep_event=keep_event)
+        elif any("Calendar" in capabilities(frappe.db.get_value("DN Resource",i.resource,"resource_type")) for i in choices):
+            reconcile_cancelled_items(b, b.active_version, who)
     log_booking(booking, "Cancelled", who, details={"items": [i.name for i in choices]})
     publish(booking, "Cancelled", f"{b.active_version}:{','.join(sorted(i.name for i in choices))}")
     return {"booking": booking, "status": state}

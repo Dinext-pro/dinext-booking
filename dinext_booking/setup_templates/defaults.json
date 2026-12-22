@@ -27,5 +27,6 @@
   "approval_required": false,
   "purpose_required": false,
   "project_required": false,
-  "cancel_before_minutes": 0
+  "cancel_before_minutes": 0,
+  "reminder_minutes": 30
 }

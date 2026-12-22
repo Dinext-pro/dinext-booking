@@ -43,6 +43,14 @@ def reconcile_use():
                 recipient = frappe.db.get_value("DN Resource", item.resource, "current_holder") or item.beneficiary
                 notify([recipient], "Equipment Overdue" if status == "Overdue" else status,
                        item.name, booking=item.booking)
+                if status == "Overdue":
+                    future = frappe.get_all("DN Booking Item",filters={"resource":item.resource,
+                        "status":"Confirmed","starts_at":(">=",clock)},fields=["booking","beneficiary"],
+                        order_by="starts_at asc",limit=settings().scheduler_batch)
+                    for reservation in future:
+                        organizer=frappe.db.get_value("DN Booking",reservation.booking,"organizer")
+                        notify([organizer,reservation.beneficiary], "Equipment Overdue",
+                               f"{item.name}:{reservation.booking}", booking=reservation.booking)
             frappe.publish_realtime("dinext_booking_availability_changed", {}, after_commit=True)
 
 def cleanup():

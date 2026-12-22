@@ -30,7 +30,8 @@ def require_event(name, user, permission="write"):
 def event_position(version):
     from dinext_booking.reservations import version_items
     return [frappe.get_cached_doc("DN Resource", item.resource) for item in version_items(version)
-            if "Calendar" in capabilities(frappe.db.get_value("DN Resource", item.resource, "resource_type"))]
+            if item.status not in {"Cancelled", "No Show", "Released"} and
+            "Calendar" in capabilities(frappe.db.get_value("DN Resource", item.resource, "resource_type"))]
 
 
 def sync_from_booking(booking, version, user):
@@ -70,6 +71,15 @@ def sync_from_booking(booking, version, user):
     with suppress_event_hooks():
         event.save(ignore_permissions=True)
     change("DN Booking", booking, event=event.name)
+
+
+def reconcile_cancelled_items(booking, current_version, user):
+    if not booking.event:
+        return
+    if event_position(current_version):
+        sync_from_booking(booking.name, current_version, user)
+    else:
+        cancel_event(booking, user, keep_event=True)
 
 
 def cancel_event(booking, user, *, keep_event=False):

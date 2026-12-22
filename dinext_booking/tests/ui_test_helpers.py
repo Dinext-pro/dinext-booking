@@ -1,20 +1,22 @@
 """Synthetic browser fixtures with explicit cleanup for the active test site."""
 
+import base64
 import re
 import secrets
 from io import BytesIO
 
 import frappe
-from frappe.tests.ui_test_helpers import whitelist_for_tests
-from frappe.utils.password import update_password
 from frappe.core.doctype.file.file import insert_managed_file
 from frappe.core.doctype.file.managed import managed_file_path
+from frappe.sessions import clear_sessions
+from frappe.tests.ui_test_helpers import whitelist_for_tests
+from frappe.utils.password import update_password
 from PIL import Image
 
 from dinext_booking.access import Access
-from dinext_booking.core import iso, change, writing
+from dinext_booking.core import change, iso, writing
 from dinext_booking.maps import service
-from dinext_booking.tests.factories import grant, make_calendar_slot, make_location, make_resource, make_user
+from dinext_booking.tests.factories import grant, make_calendar_slot, make_location, make_resource, make_user, map_pdf
 
 
 def _test_context():
@@ -23,17 +25,21 @@ def _test_context():
 
 
 @whitelist_for_tests(methods=["POST"])
-def seed():
+def seed(browser=0):
     _test_context()
     site = make_location()
     secret = secrets.token_urlsafe(24)
     portal = make_user("Booking User", lang="en")
     restricted = make_user("Booking User", lang="en")
-    editor = make_user("Booking Administrator", lang="en")
+    editor_roles = ["Booking Administrator"]
+    if frappe.db.exists("Role", "Dinext_User"):
+        editor_roles.append("Dinext_User")
+    editor = make_user(*editor_roles, lang="en")
     for doc in (portal, restricted, editor):
         update_password(doc.name, secret)
     grant(portal.name, site.name, "View", "Book")
     desk = make_resource(site.name, capabilities=("Map", "Waitlist", "Recurrence"))
+    extra = make_resource(site.name, category=desk.resource_type) if browser else None
     storage = service.start_draft(Access("Administrator"), site.name)
     png = BytesIO()
     Image.new("RGB", (800, 480), "#f1f2eb").save(png, "PNG")
@@ -51,7 +57,9 @@ def seed():
             "restricted": restricted.name, "password": secret,
             "starts_at": iso(start), "ends_at": iso(end),
             "start_local": start.isoformat(timespec="minutes"), "end_local": end.isoformat(timespec="minutes"),
-            "published_plan": storage["id"]}
+            "published_plan": storage["id"],
+            "pdf": base64.b64encode(map_pdf(800, 480)).decode() if browser else None,
+            "unmapped_label": extra.display_name if extra else None}
 
 
 @whitelist_for_tests(methods=["POST"])
@@ -65,6 +73,13 @@ def cleanup(data):
         not re.fullmatch(r"booking-[a-f0-9]{12}@example\.invalid", u) for u in users
     ):
         frappe.throw("Refusing to remove data outside the synthetic booking fixture.", frappe.PermissionError)
+    if not resource.startswith("Test Booking Resource "):
+        frappe.throw("Refusing to remove data outside the synthetic booking fixture.", frappe.PermissionError)
+
+    # Frappe commits when it removes sessions. Finish this before deleting fixture records.
+    for user in users:
+        clear_sessions(user=user, force=True)
+
     def remove_doc(doctype, name):
         if frappe.db.exists(doctype, name):
             frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)
@@ -91,9 +106,12 @@ def cleanup(data):
                 frappe.db.delete("File", {"name": file, "attached_to_doctype": "DN Floor Plan", "attached_to_name": plan})
                 frappe.db.after_commit.add(lambda path=path: path.unlink(missing_ok=True))
             frappe.delete_doc("DN Floor Plan", plan, ignore_permissions=True, force=True)
-        type_name = frappe.db.get_value("DN Resource", resource, "resource_type")
-        remove_doc("DN Resource", resource)
-        if type_name:
+        resources = frappe.get_all("DN Resource", filters={"booking_location": location}, fields=["name","resource_type"])
+        for record in resources:
+            if not record.name.startswith("Test Booking Resource "):
+                frappe.throw("Refusing to remove data outside the synthetic booking fixture.", frappe.PermissionError)
+            remove_doc("DN Resource", record.name)
+        for type_name in {record.resource_type for record in resources}:
             remove_doc("DN Resource Type", type_name)
         remove_doc("DN Booking Location", location)
         remove_doc("Location", location)

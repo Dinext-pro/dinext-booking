@@ -713,6 +713,9 @@ Your reservation starts soon.,Скоро начнётся ваша бронь.
 Zone,Зона
 Zoom in,Увеличить масштаб,Dinext Booking
 Zoom out,Уменьшить масштаб,Dinext Booking
+There is no pending move to withdraw.,Нет ожидающего согласования переноса.
+The pending move was withdrawn.,Заявка на перенос отозвана.
+Withdraw pending move,Отозвать заявку на перенос
 Find an available resource or open your bookings.,Найдите свободный ресурс или откройте свои брони.
 Review usage and operate resource reservations.,Проверьте загрузку и управляйте бронированиями.
 The resource is being updated. Try again.,Ресурс обновляется. Повторите попытку.
@@ -723,3 +726,8 @@ Withdraw release,Отозвать освобождение
 You have no assigned resources.,За вами не закреплены ресурсы.
 Without end date,Без даты окончания
 The assigned resource is open for booking.,Закреплённый ресурс открыт для бронирования.
+reminder_minutes,Напоминание за указанное число минут
+Download CSV,Скачать CSV
+Return damaged,Вернуть с повреждением
+Recipient user ID,Учётная запись получателя
+Destination location ID,Код локации назначения

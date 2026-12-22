@@ -21,10 +21,14 @@ def _view(user, booking, items):
     return {"booking": booking.name, "status": booking.status, "series": booking.series,
             "own": organizer, "has_move": bool(booking.active_version and booking.proposed_version),
             "starts_at": iso(version.starts_at) if version else None, "ends_at": iso(version.ends_at) if version else None,
+            "timezone": version.timezone if version else None, "participant_count": version.participant_count if version else 0,
             "purpose": version.purpose if version and organizer else None,
             "event": booking.event if booking.event and frappe.has_permission("Event", "read", doc=booking.event) else None,
             "items": [{"id": i.name, "resource": i.resource, "status": i.status, "mine": i.beneficiary == user,
                        "starts_at": iso(i.starts_at), "ends_at": iso(i.ends_at),
+                       "location": i.booking_location,
+                       "beneficiary": i.beneficiary if organizer else None,
+                       "destination": i.destination if organizer else None,
                        "label": frappe.db.get_value("DN Resource", i.resource, "display_name")}
                       for i in items if visible(i)]}
 
@@ -77,6 +81,12 @@ def create(data, request_id: str):
 @frappe.whitelist(methods=["POST"])
 def reschedule(booking: str, data, request_id: str):
     return reservations.move(booking, data, request_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def withdraw_move(booking: str, request_id: str):
+    who = actor()
+    return command("withdraw_move", who, request_id, booking, lambda: reservations.withdraw_move(who, booking))
 
 
 @frappe.whitelist(methods=["POST"])

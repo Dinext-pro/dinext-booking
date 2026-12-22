@@ -135,6 +135,38 @@ class BookingTestCase(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError):
             recurrence.preview(self.alpha.name, request(self.desk.name), "FREQ=WEEKLY")
 
+    def test_SERIES_04_SERIES_05_future_changes_preserve_wall_time(self):
+        self.dom.timezone = "Europe/Berlin"
+        self.dom.save(ignore_permissions=True)
+        clock = datetime(2027, 3, 15, 12)
+        start = from_input("2027-03-21T10:00", "Europe/Berlin")
+        end = start + timedelta(hours=1)
+        base = {**request(self.desk.name, start=start, end=end), "timezone": "Europe/Berlin"}
+        with patch("dinext_booking.reservations.now", return_value=clock):
+            result = recurrence.create(self.alpha.name, frappe.generate_hash(length=22), base,
+                                       "FREQ=WEEKLY;UNTIL=20270404")
+            self.assertEqual(len(result["bookings"]), 3)
+            shifted_start = from_input("2027-03-28T11:00", "Europe/Berlin")
+            shift = {**base, "starts_at": iso(shifted_start), "ends_at": iso(shifted_start + timedelta(hours=1))}
+            recurrence.update(self.alpha.name, frappe.generate_hash(length=22), result["bookings"][1], "future", shift)
+        versions = [frappe.db.get_value("DN Booking", booking, "active_version") for booking in result["bookings"]]
+        starts = [frappe.db.get_value("DN Booking Version", version, "starts_at") for version in versions]
+        self.assertEqual(starts, [start, shifted_start, shifted_start + timedelta(days=7)])
+
+    def test_SERIES_03_preview_identifies_conflicting_occurrence(self):
+        before, after = (moment + timedelta(weeks=2) for moment in self.slot)
+        self.place(self.beta.name, self.desk.name, start=before, end=after)
+        data = request(self.desk.name)
+        found = recurrence.preview(self.alpha.name, data, "FREQ=WEEKLY;COUNT=3")
+        self.assertEqual([bool(row["conflict"]) for row in found["occurrences"]], [False, False, True])
+        frappe.db.savepoint("series_conflict")
+        try:
+            with self.assertRaises(Conflict):
+                recurrence.create(self.alpha.name, frappe.generate_hash(length=22), data, "FREQ=WEEKLY;COUNT=3")
+        finally:
+            frappe.db.rollback(save_point="series_conflict")
+        self.assertFalse(frappe.db.exists("DN Booking Series", {"organizer": self.alpha.name}))
+
     def test_VISIT_03_VISIT_04_explicit_qr_only(self):
         first = make_resource(self.dom.name, policy=make_policy(requires_check_in=True, requires_qr=True).name)
         item = self.item_for(self.place(self.alpha.name, first.name))

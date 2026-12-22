@@ -30,7 +30,7 @@ module.exports = {
                 }
                 return run("dinext_booking.tests.ui_test_helpers." + method,args);
             }
-            on("task",{seedBooking:()=>fixtures("seed"),cleanupBooking:(data)=>fixtures("cleanup",[data])});
+            on("task",{seedBooking:()=>fixtures("seed",[1]),cleanupBooking:(data)=>fixtures("cleanup",[data])});
             return config;
         }
     }

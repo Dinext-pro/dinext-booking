@@ -14,6 +14,7 @@
       <option v-for="entry in kinds" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
     </select></label>
     <button type="button" class="dn-primary" :disabled="!location" @click="refresh">{{ __("Show report") }}</button>
+    <button type="button" v-if="rows.length" @click="exportReport">{{ __("Download CSV") }}</button>
   </div>
   <div v-if="!rows.length" class="dn-empty">{{ __("No records for the selected period.") }}</div>
   <div v-else-if="kind==='usage'" class="dn-operating">
@@ -38,7 +39,12 @@
       <td>{{ formatTime(row.ends_at,zone) }}</td><td>{{ __(row.status) }}</td><td>{{ row.beneficiary }}</td>
       <td v-if="kind==='equipment'">
         <button v-if="row.status==='Confirmed'" type="button" @click="equipment('issue',row.item)">{{ __("Issue") }}</button>
-        <button v-if="['Issued','Overdue'].includes(row.status)" type="button" @click="equipment('return_items',row.item)">{{ __("Return") }}</button>
+        <template v-if="['Issued','Overdue'].includes(row.status)">
+          <button type="button" @click="equipment('return_items',row.item)">{{ __("Return") }}</button>
+          <button type="button" @click="transfer(row.item,true)">{{ __("Transfer") }}</button>
+          <button type="button" @click="transfer(row.item,false)">{{ __("Move") }}</button>
+          <button type="button" @click="equipment('return_items',row.item,'Damage')">{{ __("Return damaged") }}</button>
+        </template>
       </td></tr></tbody></table>
   </div>
 </main>
@@ -71,11 +77,37 @@ async function refresh(){
         plan.value=kind.value==="usage"?await call("maps.get_published",{location:location.value}):null;
     }catch(e){error.value=(e as Error).message;rows.value=[];}
 }
-async function equipment(action:string,item:string){
+async function equipment(action:string,item:string,condition="Return"){
     try{
-        await post("equipment."+action,{[action==="issue"?"item":"items"]:action==="issue"?item:[item],request_id:requestId()});
+        await post("equipment."+action,{[action==="issue"?"item":"items"]:action==="issue"?item:[item],condition,request_id:requestId()});
         await refresh();notice.value=__("Equipment operation recorded.");
     }catch(e){error.value=(e as Error).message;}
+}
+async function transfer(item:string,toUser:boolean){
+    const answer=window.prompt(toUser ? __("Recipient user ID") : __("Destination location ID"));
+    if(!answer)return;
+    try{
+        await post("equipment.transfer",{item,request_id:requestId(),[toUser?"beneficiary":"location"]:answer});
+        await refresh();notice.value=__("Equipment operation recorded.");
+    } catch(e){error.value=(e as Error).message;}
+}
+async function exportReport(){
+    await refresh();
+    if(error.value||!rows.value.length)return;
+    const columns=kind.value==="usage"?[["label",__("Resource")],["capacity",__("Capacity in Minutes")],
+        ["planned_percent",__("Planned Utilization")],["recorded_percent",__("Recorded Utilization")]]:
+        [["label",__("Resource")],["starts_at",__("Start")],["ends_at",__("End")],["status",__("Status")],
+        ["beneficiary",__("Recipient")]];
+    const escape=(value:unknown)=>{
+        let text=String(value??"");
+        if (/^[=+@-]/.test(text) || /^[\t\r]/.test(text)) text="'"+text;
+        return '"'+text.replaceAll('"','""')+'"';
+    };
+    const content=[columns.map((c)=>escape(c[1])).join(","),...rows.value.map(r=>columns.map(([key])=>
+        escape(key==="status"?__(r[key]):r[key])).join(","))].join("\r\n");
+    const link=document.createElement("a");
+    const url=URL.createObjectURL(new Blob(["\uFEFF",content],{type:"text/csv;charset=utf-8"}));
+    link.href=url;link.download="bookings.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 onMounted(async()=>{try{locations.value=await call("locations.list_allowed");if(locations.value.length===1)location.value=locations.value[0].id;}
     catch(e){error.value=(e as Error).message;}});

@@ -155,7 +155,7 @@
     <p v-if="!bookings.length" class="dn-empty">{{ __("You have no bookings to show.") }}</p>
     <article v-for="b in bookings" :key="b.booking" class="dn-record" :data-booking="b.booking">
       <header><strong>{{ b.purpose || __("Booking") }}</strong><span>{{ __(b.status) }}</span></header>
-      <p>{{ formatTime(b.starts_at,zone) }} – {{ formatTime(b.ends_at,zone) }}</p>
+      <p>{{ formatTime(b.starts_at,b.timezone || zone) }} – {{ formatTime(b.ends_at,b.timezone || zone) }}</p>
       <ul><li v-for="i in b.items" :key="i.id">{{ i.label }} · {{ __(i.status) }}
         <template v-if="i.mine">
           <button type="button" v-if="i.status==='Confirmed'" @click="checkIn(i.id)">{{ __("Check in") }}</button>
@@ -163,7 +163,8 @@
         </template>
       </li></ul>
       <div v-if="b.own && ['Confirmed','Pending Approval','In Use','Partially Completed'].includes(b.status)" class="dn-pills">
-        <button type="button" v-if="b.status==='Confirmed'" @click="edit(b)">{{ __("Move booking") }}</button>
+        <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)">{{ __("Move booking") }}</button>
+        <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking)">{{ __("Withdraw pending move") }}</button>
         <button type="button" @click="cancel(b.booking,0)">{{ __("Cancel booking") }}</button>
         <button type="button" v-if="b.event" @click="cancel(b.booking,1)">{{ __("Release resources and keep meeting") }}</button>
         <button type="button" v-if="b.series" @click="cancelSeries(b.booking)">{{ __("Cancel this and future occurrences") }}</button>
@@ -223,11 +224,13 @@ import {__, call, datetimeParts, formatTime, futureDefault, post, requestId} fro
 
 const params = new URL(window.location.href).searchParams;
 const eventId = params.get("event");
+let linkedBooking = "";
 const projectId = params.get("project");
 const assetId = params.get("asset");
 let initialResource = "";
 const path = window.location.pathname;
 const token = path.includes("/booking/resource/") ? decodeURIComponent(path.split("/").pop() || "") : "";
+const reservationId = path.includes("/booking/reservation/") ? decodeURIComponent(path.split("/").pop() || "") : "";
 const views: Record<string, string> = {my:"my", waitlist:"queue", assignments:"assignments", equipment:"equipment", favorites:"favorites", resource:"qr", reservation:"my"};
 const view = ref(views[path.split("/")[2]] || "map");
 const tabs = [{id:"map",label:__("Map")},{id:"list",label:__("List")},{id:"schedule",label:__("Schedule")},
@@ -320,7 +323,11 @@ async function reload() {
 }
 
 async function reloadTab() {
-    if(view.value==="my" || view.value==="calendar") bookings.value=await call("bookings.list_my");
+    if(view.value==="my" || view.value==="calendar") {
+        const booking=reservationId || linkedBooking;
+        bookings.value=booking && view.value==="my" ? [await call("bookings.get",{booking})] :
+            await call("bookings.list_my");
+    }
     if(view.value==="assignments") assignments.value=await call("assignments.list_my");
     if(view.value==="queue") queue.value=await call("waitlist.list_my");
     if(view.value==="equipment") equipment.value=await call("equipment.list_my");
@@ -388,11 +395,20 @@ async function reportIncident(){await run(async()=>{
     incidentText.value="";incidentOpen.value=false;
 },__("The problem was recorded."));}
 async function edit(b:any){await run(async()=>{
-    editing.value=b.booking;purpose.value=b.purpose||"";start.value=datetimeParts(b.starts_at,zone.value);
-    end.value=datetimeParts(b.ends_at,zone.value);bundle.value=[];
-    for(const i of b.items)bundle.value.push({key:i.id,resource:i.resource,label:i.label,beneficiary:"",choices:[]});
+    editing.value=b.booking;purpose.value=b.purpose||"";participantCount.value=b.participant_count||0;
+    if(b.items[0]?.location)location.value=b.items[0].location;
+    const locationZone=locations.value.find(l=>l.id===location.value)?.timezone || zone.value;
+    start.value=datetimeParts(b.starts_at,locationZone);end.value=datetimeParts(b.ends_at,locationZone);
+    bundle.value=b.items.filter(i=>i.status==="Confirmed").map(i=>({key:i.id,resource:i.resource,label:i.label,
+        beneficiary:i.beneficiary,destination:i.destination,choices:resources.value.find(r=>r.id===i.resource)?.capabilities||[]}));
     view.value="map";
 });}
+async function withdrawMove(booking:string){
+    await run(async()=>{
+        await post("bookings.withdraw_move",{booking,request_id:requestId()});
+        await reloadTab();
+    },__("The pending move was withdrawn."));
+}
 async function cancel(booking:string,keep_event:number){
     if(!window.confirm(__("Cancel the selected booking?")))return;
     await run(async()=>{await post("bookings.cancel",{booking,keep_event,request_id:requestId()});await reloadTab();},__("The booking was cancelled."));
@@ -440,6 +456,7 @@ onMounted(async()=>{
         if(eventId){
             const info=await call("dinext_booking.integrations.calendar.event_context",{event:eventId});
             originLabel.value=info.subject;purpose.value=info.subject;
+            if(info.booking){linkedBooking=info.booking;view.value="my";}
             start.value=datetimeParts(info.starts_at,zone.value); if(info.ends_at)end.value=datetimeParts(info.ends_at,zone.value);
         }
         if(projectId && flags.projects){originLabel.value=projectId;team.value=await call("dinext_booking.integrations.projects.team",{project:projectId});}

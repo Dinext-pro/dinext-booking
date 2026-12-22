@@ -20,14 +20,17 @@ bench get-app --skip-assets --soft-link "$GITHUB_WORKSPACE"
 } > "$artifacts/revisions.txt"
 bench new-site "$FRAPPE_SITE" --db-host 127.0.0.1 --db-root-username root --db-root-password ci --admin-password ci-admin
 bench --site "$FRAPPE_SITE" install-app dinext_booking
-bench --site "$FRAPPE_SITE" set-config allow_tests true --parse
+bench --site "$FRAPPE_SITE" set-config allow_tests 1 --parse
 bench --site "$FRAPPE_SITE" set-config host_name http://localhost:8000
 bench use "$FRAPPE_SITE"
+bench --site "$FRAPPE_SITE" execute erpnext.setup.utils.before_tests
 bench build
 bench --site "$FRAPPE_SITE" run-tests --app dinext_booking --skip-test-records --junit-xml-output="$artifacts/server.xml"
+bench worker --queue short > "$artifacts/worker.log" 2>&1 &
+worker_pid=$!
 bench --site "$FRAPPE_SITE" serve --port 8000 --noreload > "$artifacts/web.log" 2>&1 &
 web_pid=$!
-trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+trap 'kill "$web_pid" "$worker_pid" 2>/dev/null || true' EXIT
 for attempt in $(seq 1 50); do
   if curl -fsS --max-time 3 http://localhost:8000/api/method/ping >/dev/null; then break; fi
   sleep 1

@@ -1,6 +1,6 @@
 import frappe
 from frappe.utils import cint
-from dinext_booking.core import actor, command
+from dinext_booking.core import actor
 
 from dinext_booking import recurrence
 

@@ -1,12 +1,22 @@
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 
 import frappe
+from PIL import Image
 
 from dinext_booking.core import insert, iso
 
 
 def code(prefix):
     return f"_Test Booking {prefix} {frappe.generate_hash(length=12)}"
+
+
+def map_pdf(width=100, height=60):
+    output = BytesIO()
+    first = Image.new("RGB", (width, height), (240, 15, 15))
+    second = Image.new("RGB", (width, height), (15, 20, 220))
+    first.save(output, "PDF", save_all=True, append_images=[second])
+    return output.getvalue()
 
 
 def make_user(*roles, lang="en"):
@@ -18,11 +28,11 @@ def make_user(*roles, lang="en"):
     return doc
 
 
-def make_location(company=None, parent=None):
+def make_location(company=None, parent=None, *, group=False):
     if company is None:
         company = frappe.db.get_value("Company", {}, "name")
     location = frappe.get_doc({"doctype": "Location", "location_name": code("Location"),
-                               "parent_location": parent, "is_group": 0}).insert(ignore_permissions=True)
+                               "parent_location": parent, "is_group": int(group)}).insert(ignore_permissions=True)
     return insert("DN Booking Location", location=location.name, timezone="UTC", company=company, enabled=1)
 
 

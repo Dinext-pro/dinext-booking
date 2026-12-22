@@ -10,8 +10,8 @@ const chooseSlot=()=>{
 
 before(()=>cy.task("seedBooking",null,{log:false,timeout:100000}).then(fixture=>{data=fixture;}));
 after(()=>{if(data){
-    const {password: unusedPassword, ...references} = data;
-    cy.task("cleanupBooking",references,{log:false,timeout:100000});
+    const {location,resource,portal,restricted,editor}=data;
+    cy.task("cleanupBooking",{location,resource,portal,restricted,editor},{log:false,timeout:100000});
 }});
 
 
@@ -68,11 +68,83 @@ it("VIEW-05 opens the same reservation flow on a phone-sized screen",()=>{
     cy.get(".dn-details h2").should("be.visible");
 });
 
-it("AT-20 opens a new draft with the published resource preserved",()=>{
+it("AT-20 publishes a replacement plan and preserves the existing reservation",()=>{
+    cy.login(data.portal,data.password);
+    visitBooking();
+    const twoHours=2*60*60*1000;
+    cy.call(API+"bookings.create",{
+        data:{timezone:"UTC",starts_at:new Date(Date.parse(data.starts_at)+twoHours).toISOString(),
+            ends_at:new Date(Date.parse(data.ends_at)+twoHours).toISOString(),items:[{resource:data.resource}]},
+        request_id:crypto.randomUUID(),
+    },"POST").its("body.message.bookings.0").as("existing");
     cy.login(data.editor,data.password);
     cy.visit("/app/booking-plan-editor");
     cy.get('[data-cy="editor-location"]').select(data.location);
     cy.get('[data-cy="editor-new"]').click();
     cy.get('[data-cy="plan-canvas"] canvas').should("exist");
     cy.get('[data-cy="editor-save"]').should("be.enabled");
+    cy.get('[data-cy="editor-publish"]').click();
+    cy.contains("Plan published.").should("be.visible");
+    cy.login(data.portal,data.password);
+    visitBooking();
+    cy.get("svg.dn-map [role=button]").should("have.length",1);
+    cy.get("@existing").then(booking=>{
+        cy.call(API+"bookings.get",{booking}).its("body.message.items.0.resource").should("eq",data.resource);
+    });
 });
+
+it("AT-01 imports the selected page of a PDF, places resources and publishes",()=>{
+    cy.login(data.editor,data.password);
+    cy.visit("/app/booking-plan-editor");
+    cy.get('[data-cy="editor-location"]').select(data.location);
+    cy.get('[data-cy="editor-new"]').click();
+    cy.get('[data-cy="editor-file"]').selectFile({
+        contents:Cypress.Buffer.from(data.pdf,"base64"),fileName:"booking-floor.pdf",mimeType:"application/pdf",
+    });
+    cy.contains("label","PDF page").find("input").clear().type("2");
+    cy.get('[data-cy="editor-upload"]').click();
+    cy.get('[data-cy="editor-publish"]',{timeout:60000}).should("be.enabled");
+    cy.contains("button","Place in a grid").click();
+    cy.contains("button","Undo").should("be.enabled").click();
+    cy.contains("button","Redo").should("be.enabled").click();
+    cy.get('[data-cy="editor-publish"]').click();
+    cy.contains("Plan published.").should("be.visible");
+    cy.login(data.portal,data.password);
+    visitBooking();
+    cy.get("svg.dn-map [role=button]").should("have.length",2);
+    cy.get("svg.dn-map [role=button]").last().should("have.attr","aria-label").and("include",data.unmapped_label);
+    cy.get("svg.dn-map image").invoke("attr","href").then(href=>{
+        cy.window().then(async win=>{
+            const image=await win.createImageBitmap(await (await win.fetch(href)).blob());
+            const canvas=win.document.createElement("canvas");
+            const context=canvas.getContext("2d");
+            context.drawImage(image,0,0);
+            const [red,,blue]=context.getImageData(10,10,1,1).data;
+            expect(blue).to.be.greaterThan(red);
+        });
+    });
+});
+
+if(Cypress.env("desktopSmoke")){
+    it("SYS-10 loads the Dinext Desk, theme, app grid, Raven icon and Inter",()=>{
+        cy.clearAllCookies({log:false});
+        cy.request({method:"POST",url:"/api/method/login",body:{usr:data.editor,pwd:data.password},log:false});
+        cy.visit("/app/dinext");
+        cy.location("pathname").should("eq","/app/dinext");
+        cy.get(".desk-page").should("be.visible");
+        cy.document().then(doc=>{
+            const sheets=[...doc.styleSheets].map(sheet=>sheet.href).filter(href=>href?.includes("/assets/"));
+            expect(sheets.length).to.be.greaterThan(0);
+            cy.wrap(sheets).each(href=>cy.request(href).its("status").should("eq",200));
+        });
+        cy.visit("/apps");
+        cy.get(".apps").should("have.css","display","grid").and("be.visible");
+        cy.get('img[src="/assets/raven_cloud/logo.png"]').should("be.visible")
+            .and(($img)=>expect($img[0].naturalWidth).to.be.greaterThan(0));
+        cy.get(".app-title").first().invoke("css","font-family").should("include","Inter");
+        cy.get('link[rel="stylesheet"][href*="/website_theme/"]').first().invoke("attr","href").then(href=>
+            cy.request(href).its("status").should("eq",200));
+        cy.request("/assets/frappe/css/fonts/inter/inter.css").its("status").should("eq",200);
+        cy.request("/assets/frappe/css/fonts/inter/InterVariable.woff2").its("status").should("eq",200);
+    });
+}

@@ -24,16 +24,17 @@ EVENT_TEXT = {
 }
 
 
-def notify(recipients, event, key, *, booking=None, payload=None):
+def notify(recipients, event, key, *, booking=None, payload=None, due_at=None):
     for user in set(filter(None, recipients)):
         for channel, template in channels(event, user):
             dedupe = digest([key, event, user, channel])
             if frappe.db.exists("DN Booking Outbox", {"dedupe_key": dedupe}):
                 continue
             insert("DN Booking Outbox", dedupe_key=dedupe, booking=booking, event=event,
-                   recipient=user, channel=channel, status="Pending", next_attempt_at=now(),
+                   recipient=user, channel=channel, status="Pending", next_attempt_at=due_at or now(),
                    payload=stable_json({**(payload or {}), "template": template}))
-    frappe.enqueue("dinext_booking.notifications.drain", queue="short", enqueue_after_commit=True)
+    if not due_at or due_at <= now():
+        frappe.enqueue("dinext_booking.notifications.drain", queue="short", enqueue_after_commit=True)
 
 
 def channels(event, user):
@@ -47,15 +48,23 @@ def channels(event, user):
     return [("Desk", None)] if account.user_type == "System User" else []
 
 
-def publish(booking, event, key):
+def publish(booking, event, key, *, version=None):
     from .reservations import version_items
     b = frappe.get_doc("DN Booking", booking)
     # An event carries no location, user or capacity information to other views.
     frappe.publish_realtime("dinext_booking_availability_changed", {}, after_commit=True)
-    version = b.active_version or b.proposed_version
+    version = version or b.active_version or b.proposed_version
     items = version_items(version)
     recipients = {i.beneficiary for i in items} | {b.organizer}
     notify(recipients, event, key, booking=booking)
+    if event in ("Confirmed", "Rescheduled") and version:
+        for item in items:
+            policy = json_value(item.policy_snapshot, expected=dict)
+            minutes = policy.get("reminder_minutes",0)
+            if minutes and item.starts_at > now():
+                notify([item.beneficiary], "Reminder", item.name, booking=booking,
+                       payload={"item":item.name,"version":version},
+                       due_at=item.starts_at-timedelta(minutes=minutes))
 
 
 def _send(delivery):
@@ -68,6 +77,10 @@ def _send(delivery):
     text = _(key, lang=locale)
     url = get_url("/booking/my")
     payload = json_value(delivery.payload or "{}", expected=dict)
+    if delivery.event == "Reminder":
+        item = frappe.db.get_value("DN Booking Item",payload.get("item"),["status","starts_at"],as_dict=True)
+        if not item or item.status != "Confirmed" or item.starts_at <= now():
+            return
     if delivery.channel == "Desk":
         insert("Notification Log", subject=text, for_user=user, type="Alert", email_content=escape_html(text))
     elif delivery.channel == "Email":

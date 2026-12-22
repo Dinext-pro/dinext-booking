@@ -1,14 +1,13 @@
 from io import BytesIO
-from unittest.mock import patch
 
 import frappe
 from PIL import Image
 from frappe.tests.utils import FrappeTestCase
 
 from dinext_booking.access import Access
-from dinext_booking.core import Conflict, change, insert
+from dinext_booking.core import Conflict, change
 from dinext_booking.maps import geometry, raster, service
-from dinext_booking.tests.factories import grant, make_location, make_resource, make_user
+from dinext_booking.tests.factories import grant, make_location, make_resource, make_user, map_pdf
 
 
 class TestMaps(FrappeTestCase):
@@ -21,15 +20,12 @@ class TestMaps(FrappeTestCase):
                 self.assertEqual(Image.open(BytesIO(result)).size, (200, 100))
 
     def test_MAP_01_MAP_03_selected_pdf_page(self):
-        document = BytesIO()
-        first = Image.new("RGB", (100, 60), (240, 15, 15))
-        last = Image.new("RGB", (100, 60), (15, 20, 220))
-        first.save(document, "PDF", save_all=True, append_images=[last])
-        png = raster.raster(document.getvalue(), 2, 150, 2)
+        document = map_pdf()
+        png = raster.raster(document, 2, 150, 2)
         color = Image.open(BytesIO(png)).getpixel((40,40))
         self.assertGreater(color[2],color[0])
         with self.assertRaises(ValueError):
-            raster.raster(document.getvalue(),2,150,1)
+            raster.raster(document, 2, 150, 1)
 
     def test_MAP_04_MAP_07_geometry(self):
         for angle in (0, 45, 90, 180, 270):

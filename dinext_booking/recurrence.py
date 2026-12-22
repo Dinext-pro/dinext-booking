@@ -1,14 +1,15 @@
 """Materialize a bounded set of local-calendar occurrences."""
 
-from datetime import date, datetime, timedelta
 import re
 
 import frappe
-from dinext_booking.i18n import _
 from dateutil.rrule import rrulestr
+from dinext_booking.i18n import _
 
-from .core import as_local, command, fail, from_input, insert, iso, json_value, lock_many, now, stable_json, utc
-from .policies import effective, location_timezone
+from .access import Access
+from .availability import snapshot
+from .core import as_local, command, fail, from_input, insert, iso, json_value, lock_many, now, stable_json
+from .policies import location_timezone
 from .reservations import MAX_INTERVALS_PER_COMMAND, apply, normalized, prepare, require_booking
 
 PARTS = {"FREQ", "INTERVAL", "BYDAY", "BYMONTHDAY", "BYSETPOS", "COUNT", "UNTIL"}
@@ -26,20 +27,37 @@ def _rule(value):
         if key in fields or key not in PARTS:
             frappe.throw(_("This recurrence setting is not supported."))
         fields[key] = data
-    if fields.get("FREQ") not in ("DAILY", "WEEKLY", "MONTHLY") or not ({"COUNT", "UNTIL"} & fields.keys()):
+    if fields.get("FREQ") not in ("DAILY", "WEEKLY", "MONTHLY") or len({"COUNT", "UNTIL"} & fields.keys()) != 1:
         frappe.throw(_("Recurring bookings need a supported frequency and an end."))
     if "UNTIL" in fields and not re.fullmatch(r"\d{8}(T\d{6})?", fields["UNTIL"]):
         frappe.throw(_("Use a local calendar date for the recurrence end."))
-    return text
+    if "UNTIL" in fields and len(fields["UNTIL"]) == 8:
+        fields["UNTIL"] += "T235959"
+    return ";".join(f"{key}={data}" for key, data in fields.items())
+
+
+def _shift(data, start):
+    delta = start - data["starts_at"]
+    return {**data, "starts_at": start, "ends_at": data["ends_at"] + delta,
+            "items": [{**item, "starts_at": item["starts_at"] + delta, "ends_at": item["ends_at"] + delta}
+                      for item in data["items"]]}
 
 
 def expand(who, data, rule, exceptions=None, skip_holidays=False):
     raw = json_value(data, expected=dict)
     item = normalized(raw, who)
     rule = _rule(rule)
-    doc = frappe.get_doc("DN Resource", item["items"][0]["resource"])
-    policies = [effective(frappe.get_doc("DN Resource", i["resource"])) for i in item["items"]]
-    zone = location_timezone(doc.booking_location)
+    scope = Access(who)
+    resources = [frappe.get_doc("DN Resource", i["resource"]) for i in item["items"]]
+    policies = []
+    for resource, entry in zip(resources, item["items"]):
+        _, policy, flags = snapshot(resource, entry, scope)
+        if not policy["allow_series"] or "Recurrence" not in flags:
+            fail("SERIES_NOT_ALLOWED", _("This resource does not allow recurring bookings."))
+        policies.append(policy)
+    if item["event"]:
+        frappe.throw(_("Create a separate calendar event for each occurrence of a series."))
+    zone = location_timezone(resources[0].booking_location)
     item["timezone"] = zone
     earliest = as_local(item["starts_at"], zone).replace(tzinfo=None)
     first = item["starts_at"]
@@ -59,14 +77,7 @@ def expand(who, data, rule, exceptions=None, skip_holidays=False):
             skipped.append(local)
             continue
         start = first if local == earliest else from_input(local, zone)
-        delta = start - first
-        candidate = {**item, "starts_at": start, "ends_at": item["ends_at"] + delta,
-                     "event": item["event"] if not n else None}
-        if item["event"]:
-            frappe.throw(_("Create a separate calendar event for each occurrence of a series."))
-        candidate["items"] = [{**i, "starts_at": i["starts_at"] + delta, "ends_at": i["ends_at"] + delta}
-                              for i in item["items"]]
-        occurrences.append(candidate)
+        occurrences.append(_shift(item, start))
     if not occurrences:
         fail("SERIES_EMPTY", _("No booking occurrences remain in this series."))
     return occurrences, skipped, rule
@@ -104,7 +115,7 @@ def create(who, request_id, data, rule, exceptions=None, skip_holidays=False):
 
 
 def update(who, request_id, booking, mode, data=None, cancel=False):
-    from .reservations import cancel_booking, version_items
+    from .reservations import cancel_booking
     source, _, _ = require_booking(who, booking, mutate=True)
     if not source.series or mode not in ("one", "future", "all"):
         fail("SERIES_SCOPE", _("Select a booking and an edit scope for its series."))
@@ -121,6 +132,7 @@ def update(who, request_id, booking, mode, data=None, cancel=False):
     for v in targets:
         require_booking(who, v.booking, mutate=True)
     base = normalized(data, source.organizer) if not cancel else None
+    series_zone = frappe.db.get_value("DN Booking Series", source.series, "timezone")
 
     def perform():
         if cancel:
@@ -131,13 +143,14 @@ def update(who, request_id, booking, mode, data=None, cancel=False):
             return {"bookings": [v.booking for v in targets], "status": "Cancelled"}
         if not targets:
             fail("SERIES_SCOPE", _("No future occurrences match the requested change."))
-        moved = []
-        existing = []
+        moved, existing = [], []
+        anchor_local = as_local(anchor.starts_at, series_zone).replace(tzinfo=None)
+        move_zone = base["timezone"] or series_zone
+        new_local = as_local(base["starts_at"], move_zone).replace(tzinfo=None)
         for v in targets:
-            delta = v.starts_at - anchor.starts_at
-            item = {**base, "starts_at": base["starts_at"] + delta, "ends_at": base["ends_at"] + delta, "event": None,
-                    "items": [{**x, "starts_at": x["starts_at"] + delta, "ends_at": x["ends_at"] + delta} for x in base["items"]]}
-            moved.append(item)
+            delta = as_local(v.starts_at, series_zone).replace(tzinfo=None) - anchor_local
+            shifted = from_input(new_local + delta, move_zone) if delta else base["starts_at"]
+            moved.append(_shift({**base, "timezone": move_zone, "event": None}, shifted))
             existing.append(v.booking)
             insert("DN Booking Exception", series=source.series, booking=v.booking, original_start=v.starts_at, action="Move")
         lock_many("DN Booking", existing)

@@ -1,5 +1,6 @@
 """Subprocess entry point. Handles binary input without network or Frappe state."""
 
+from contextlib import closing
 from io import BytesIO
 import sys
 
@@ -12,11 +13,11 @@ def raster(data, page, max_side, max_pages):
         with pdfium.PdfDocument(data) as doc:
             if not 1 <= page <= len(doc) <= max_pages:
                 raise ValueError("page count")
-            with doc[page - 1] as selected:
+            with closing(doc[page - 1]) as selected:
                 w, h = selected.get_size()
                 if not 0 < max(w, h) <= 100000 or min(w, h) <= 0:
                     raise ValueError("page dimensions")
-                with selected.render(scale=min(max_side / max(w, h), 4)) as bitmap:
+                with closing(selected.render(scale=min(max_side / max(w, h), 4))) as bitmap:
                     image = bitmap.to_pil().copy()
     else:
         import warnings
