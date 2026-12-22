@@ -1,0 +1,106 @@
+"""Schedule in-transaction delivery records and dispatch after commit."""
+
+from datetime import timedelta
+
+import frappe
+from dinext_booking.i18n import _
+from frappe.translate import get_user_lang
+from frappe.utils import escape_html, get_url
+
+from .core import change, digest, insert, json_value, now, row, settings, stable_json
+
+EVENT_TEXT = {
+    "Confirmed": "Your booking was confirmed.",
+    "Rescheduled": "Your booking was moved.",
+    "Cancelled": "Your booking was cancelled.",
+    "Rejected": "Your booking request was rejected.",
+    "Expired": "Your booking hold expired.",
+    "Reminder": "Your reservation starts soon.",
+    "No Show": "A reservation was released after the check-in deadline.",
+    "Waitlist Offer": "A resource is available for your waiting list request.",
+    "Equipment Overdue": "A reserved item is overdue for return.",
+    "Location Closed": "A resource in your booking has been closed.",
+    "Access Review": "A confirmed booking needs attention after a change in permissions.",
+}
+
+
+def notify(recipients, event, key, *, booking=None, payload=None):
+    for user in set(filter(None, recipients)):
+        for channel, template in channels(event, user):
+            dedupe = digest([key, event, user, channel])
+            if frappe.db.exists("DN Booking Outbox", {"dedupe_key": dedupe}):
+                continue
+            insert("DN Booking Outbox", dedupe_key=dedupe, booking=booking, event=event,
+                   recipient=user, channel=channel, status="Pending", next_attempt_at=now(),
+                   payload=stable_json({**(payload or {}), "template": template}))
+    frappe.enqueue("dinext_booking.notifications.drain", queue="short", enqueue_after_commit=True)
+
+
+def channels(event, user):
+    account = frappe.get_cached_value("User", user, ["enabled", "user_type"], as_dict=True)
+    if not account or not account.enabled:
+        return []
+    rules = frappe.get_all("DN Booking Notification Rule", filters={"event": event, "enabled": 1},
+                           fields=["channel", "email_template"])
+    if rules:
+        return [(r.channel, r.email_template) for r in rules]
+    return [("Desk", None)] if account.user_type == "System User" else []
+
+
+def publish(booking, event, key):
+    from .reservations import version_items
+    b = frappe.get_doc("DN Booking", booking)
+    # An event carries no location, user or capacity information to other views.
+    frappe.publish_realtime("dinext_booking_availability_changed", {}, after_commit=True)
+    version = b.active_version or b.proposed_version
+    items = version_items(version)
+    recipients = {i.beneficiary for i in items} | {b.organizer}
+    notify(recipients, event, key, booking=booking)
+
+
+def _send(delivery):
+    user = delivery.recipient
+    if not frappe.db.get_value("User", user, "enabled"):
+        return
+    locale = get_user_lang(user)
+    key = EVENT_TEXT.get(delivery.event, "Your booking changed.")
+    title = _("Booking update", lang=locale)
+    text = _(key, lang=locale)
+    url = get_url("/booking/my")
+    payload = json_value(delivery.payload or "{}", expected=dict)
+    if delivery.channel == "Desk":
+        insert("Notification Log", subject=text, for_user=user, type="Alert", email_content=escape_html(text))
+    elif delivery.channel == "Email":
+        template = payload.get("template")
+        if template:
+            from frappe.email.doctype.email_template.email_template import get_email_template
+            rendered = get_email_template(template, {"booking_url": url, "message": text, "recipient": user})
+            title, text = rendered["subject"], rendered["message"]
+        frappe.sendmail(recipients=[user], subject=title, message=text, delayed=True,
+                        reference_doctype="DN Booking Outbox", reference_name=delivery.name)
+    elif delivery.channel == "Raven":
+        bot = settings().raven_bot
+        if settings().enable_raven and "raven" in frappe.get_installed_apps() and bot:
+            frappe.get_doc("Raven Bot", bot).send_direct_message(user, text=escape_html(text))
+
+
+def drain():
+    pending = frappe.get_all("DN Booking Outbox", filters={
+        "status": "Pending", "next_attempt_at": ("<=", now()),
+    }, pluck="name", order_by="next_attempt_at asc", limit=settings().scheduler_batch)
+    for name in pending:
+        delivery = row("DN Booking Outbox", name)
+        if delivery.status != "Pending" or delivery.next_attempt_at > now():
+            continue
+        point = "dn_delivery"
+        frappe.db.savepoint(point)
+        try:
+            _send(delivery)
+        except Exception:
+            frappe.db.rollback(save_point=point)
+            attempts = delivery.attempts + 1
+            change("DN Booking Outbox", name, attempts=attempts,
+                   next_attempt_at=now() + timedelta(minutes=min(60, 2 ** min(attempts, 6))))
+            frappe.log_error(title=_("Booking notification could not be sent."))
+        else:
+            change("DN Booking Outbox", name, status="Sent", sent_at=now())

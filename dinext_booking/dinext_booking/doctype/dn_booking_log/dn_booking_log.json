@@ -1,0 +1,54 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Log",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking"
+    },
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "actor",
+      "fieldtype": "Link",
+      "label": "Actor",
+      "options": "User"
+    },
+    {
+      "fieldname": "action",
+      "fieldtype": "Data",
+      "label": "Action"
+    },
+    {
+      "fieldname": "occurred_at",
+      "fieldtype": "Datetime",
+      "label": "Occurred At"
+    },
+    {
+      "fieldname": "details",
+      "fieldtype": "JSON",
+      "label": "Details"
+    }
+  ],
+  "field_order": [
+    "booking",
+    "resource",
+    "actor",
+    "action",
+    "occurred_at",
+    "details"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

@@ -1,0 +1,41 @@
+{
+  "doctype": "Workspace",
+  "name": "Booking Management",
+  "title": "Booking Management",
+  "label": "Booking Management",
+  "module": "Dinext Booking",
+  "public": 1,
+  "icon": "calendar",
+  "sequence_id": 86,
+  "content": "[{\"id\":\"booking-booking_management-0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Booking Operations\",\"col\":4}},{\"id\":\"booking-booking_management-1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resource Utilization\",\"col\":4}}]",
+  "shortcuts": [
+    {
+      "label": "Booking Operations",
+      "type": "Page",
+      "link_to": "booking-operations",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Resource Utilization",
+      "type": "Report",
+      "link_to": "Resource Utilization",
+      "doc_view": "List",
+      "color": "Blue"
+    }
+  ],
+  "roles": [
+    {
+      "role": "Booking Administrator"
+    },
+    {
+      "role": "Booking Analyst"
+    },
+    {
+      "role": "Booking Operator"
+    },
+    {
+      "role": "Booking Facility Manager"
+    }
+  ]
+}

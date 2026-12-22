@@ -1,0 +1,64 @@
+{
+  "doctype": "DocType",
+  "name": "DN Resource Type Feature",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "resource_type",
+      "fieldtype": "Link",
+      "label": "Resource Type",
+      "options": "DN Resource Type",
+      "reqd": 1
+    },
+    {
+      "fieldname": "feature",
+      "fieldtype": "Link",
+      "label": "Feature",
+      "options": "DN Resource Feature",
+      "reqd": 1
+    },
+    {
+      "fieldname": "required",
+      "fieldtype": "Check",
+      "label": "Required",
+      "default": "0"
+    },
+    {
+      "fieldname": "filterable",
+      "fieldtype": "Check",
+      "label": "Filterable",
+      "default": "1"
+    },
+    {
+      "fieldname": "sort_order",
+      "fieldtype": "Int",
+      "label": "Sort Order"
+    }
+  ],
+  "field_order": [
+    "resource_type",
+    "feature",
+    "required",
+    "filterable",
+    "sort_order"
+  ],
+  "permissions": [
+    {
+      "role": "Booking Administrator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "select": 1,
+      "report": 1,
+      "export": 1,
+      "import": 1
+    }
+  ],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash",
+  "allow_import": 1,
+  "track_changes": 1
+}

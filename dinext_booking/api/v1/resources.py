@@ -1,0 +1,43 @@
+import frappe
+from dinext_booking.i18n import _
+
+from dinext_booking.access import Access
+from dinext_booking.catalog import capabilities, coerce_feature, project_feature, project_resource, type_features, visible_resources
+from dinext_booking.core import actor, command, insert, json_value
+
+
+@frappe.whitelist(methods=["GET"])
+def search(location: str, resource_type: str | None = None, capacity: int = 0, features=None, q: str = ""):
+    scope = Access(actor())
+    rows = visible_resources(scope, location, resource_type, capacity=capacity)
+    conditions = json_value(features or "{}", expected=dict)
+    result, definitions = [], {}
+    for resource in rows:
+        record = project_resource(resource, scope, with_details=True)
+        if q and q.casefold() not in f"{record['label']} {record['code']}".casefold():
+            continue
+        values = {r["id"]: r["value"] for r in record["features"]}
+        for field in type_features(resource.resource_type).values():
+            if field.filterable:
+                definitions[field.feature] = project_feature(field)
+        if all(key in values and (value in values[key] if isinstance(values[key], list) else value == values[key])
+               for key, value in conditions.items()):
+            result.append(record)
+    return {"resources": result, "filters": list(definitions.values())}
+
+
+@frappe.whitelist(methods=["POST"])
+def bulk_create(location: str, resource_type: str, items, request_id: str):
+    scope = Access(actor())
+    scope.require("Manage Resources", location)
+    records = json_value(items, expected=list)
+    if not 0 < len(records) <= 250 or "Map" not in capabilities(resource_type):
+        frappe.throw(_("Select a mapped type and a valid number of resources."))
+
+    def perform():
+        return [{"name": doc.name, "label": doc.display_name} for doc in [
+            insert("DN Resource", resource_code=row["code"], display_name=row.get("label") or row["code"],
+                   resource_type=resource_type, booking_location=location, enabled=1, operational_status="Active")
+            for row in records
+        ]]
+    return command("bulk_resources", scope.user, request_id, [location, resource_type, records], perform)

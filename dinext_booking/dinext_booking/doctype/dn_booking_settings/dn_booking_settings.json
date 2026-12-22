@@ -1,0 +1,137 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Settings",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    },
+    {
+      "fieldname": "default_policy",
+      "fieldtype": "Link",
+      "label": "Default Policy",
+      "options": "DN Booking Policy"
+    },
+    {
+      "fieldname": "role_actions",
+      "fieldtype": "Table",
+      "label": "Role Actions",
+      "options": "DN Booking Role Action"
+    },
+    {
+      "fieldname": "enable_portal",
+      "fieldtype": "Check",
+      "label": "Enable Portal",
+      "default": "1"
+    },
+    {
+      "fieldname": "enable_calendar",
+      "fieldtype": "Check",
+      "label": "Enable Calendar",
+      "default": "1"
+    },
+    {
+      "fieldname": "enable_projects",
+      "fieldtype": "Check",
+      "label": "Enable Projects",
+      "default": "1"
+    },
+    {
+      "fieldname": "enable_raven",
+      "fieldtype": "Check",
+      "label": "Enable Raven",
+      "default": "0"
+    },
+    {
+      "fieldname": "enable_helpdesk",
+      "fieldtype": "Check",
+      "label": "Enable Helpdesk",
+      "default": "0"
+    },
+    {
+      "fieldname": "raven_bot",
+      "fieldtype": "Data",
+      "label": "Raven Bot"
+    },
+    {
+      "fieldname": "upload_limit_mb",
+      "fieldtype": "Int",
+      "label": "Upload Limit Mb",
+      "default": "15"
+    },
+    {
+      "fieldname": "pdf_page_limit",
+      "fieldtype": "Int",
+      "label": "Pdf Page Limit",
+      "default": "30"
+    },
+    {
+      "fieldname": "raster_max_side",
+      "fieldtype": "Int",
+      "label": "Raster Max Side",
+      "default": "3000"
+    },
+    {
+      "fieldname": "max_draft_objects",
+      "fieldtype": "Int",
+      "label": "Max Draft Objects",
+      "default": "2000"
+    },
+    {
+      "fieldname": "scheduler_batch",
+      "fieldtype": "Int",
+      "label": "Scheduler Batch",
+      "default": "50"
+    },
+    {
+      "fieldname": "command_retention_days",
+      "fieldtype": "Int",
+      "label": "Command Retention Days",
+      "default": "30"
+    },
+    {
+      "fieldname": "outbox_retention_days",
+      "fieldtype": "Int",
+      "label": "Outbox Retention Days",
+      "default": "60"
+    }
+  ],
+  "field_order": [
+    "enabled",
+    "default_policy",
+    "role_actions",
+    "enable_portal",
+    "enable_calendar",
+    "enable_projects",
+    "enable_raven",
+    "enable_helpdesk",
+    "raven_bot",
+    "upload_limit_mb",
+    "pdf_page_limit",
+    "raster_max_side",
+    "max_draft_objects",
+    "scheduler_batch",
+    "command_retention_days",
+    "outbox_retention_days"
+  ],
+  "permissions": [
+    {
+      "role": "Booking Administrator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "select": 1,
+      "report": 1,
+      "export": 1,
+      "import": 1
+    }
+  ],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "issingle": 1
+}

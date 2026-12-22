@@ -1,0 +1,92 @@
+{
+  "doctype": "DocType",
+  "name": "DN Plan Object",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "object_key",
+      "fieldtype": "Data",
+      "label": "Object Key",
+      "reqd": 1
+    },
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "zone",
+      "fieldtype": "Link",
+      "label": "Zone",
+      "options": "DN Booking Location"
+    },
+    {
+      "fieldname": "shape",
+      "fieldtype": "Select",
+      "label": "Shape",
+      "options": "rectangle\npolygon\nmarker\ntext",
+      "reqd": 1
+    },
+    {
+      "fieldname": "x",
+      "fieldtype": "Float",
+      "label": "X"
+    },
+    {
+      "fieldname": "y",
+      "fieldtype": "Float",
+      "label": "Y"
+    },
+    {
+      "fieldname": "width",
+      "fieldtype": "Float",
+      "label": "Width"
+    },
+    {
+      "fieldname": "height",
+      "fieldtype": "Float",
+      "label": "Height"
+    },
+    {
+      "fieldname": "rotation",
+      "fieldtype": "Float",
+      "label": "Rotation"
+    },
+    {
+      "fieldname": "points",
+      "fieldtype": "JSON",
+      "label": "Points"
+    },
+    {
+      "fieldname": "label",
+      "fieldtype": "Data",
+      "label": "Label"
+    },
+    {
+      "fieldname": "layer_key",
+      "fieldtype": "Data",
+      "label": "Layer Key"
+    }
+  ],
+  "field_order": [
+    "object_key",
+    "resource",
+    "zone",
+    "shape",
+    "x",
+    "y",
+    "width",
+    "height",
+    "rotation",
+    "points",
+    "label",
+    "layer_key"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}

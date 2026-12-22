@@ -1,0 +1,64 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Request",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "organizer",
+      "fieldtype": "Link",
+      "label": "Organizer",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "operation",
+      "fieldtype": "Select",
+      "label": "Operation",
+      "options": "Create\nReschedule",
+      "reqd": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Draft\nPending Approval\nApproved\nRejected\nExpired\nCancelled",
+      "reqd": 1
+    },
+    {
+      "fieldname": "hold_until",
+      "fieldtype": "Datetime",
+      "label": "Hold Until"
+    },
+    {
+      "fieldname": "purpose",
+      "fieldtype": "Small Text",
+      "label": "Purpose"
+    },
+    {
+      "fieldname": "series",
+      "fieldtype": "Link",
+      "label": "Series",
+      "options": "DN Booking Series"
+    },
+    {
+      "fieldname": "request_id",
+      "fieldtype": "Data",
+      "label": "Request ID"
+    }
+  ],
+  "field_order": [
+    "organizer",
+    "operation",
+    "status",
+    "hold_until",
+    "purpose",
+    "series",
+    "request_id"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

@@ -1,0 +1,52 @@
+{
+  "doctype": "DocType",
+  "name": "DN Resource Incident",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource",
+      "reqd": 1
+    },
+    {
+      "fieldname": "reported_by",
+      "fieldtype": "Link",
+      "label": "Reported By",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "description",
+      "fieldtype": "Small Text",
+      "label": "Description",
+      "reqd": 1
+    },
+    {
+      "fieldname": "ticket",
+      "fieldtype": "Data",
+      "label": "Ticket"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Open\nResolved",
+      "default": "Open"
+    }
+  ],
+  "field_order": [
+    "resource",
+    "reported_by",
+    "description",
+    "ticket",
+    "status"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

@@ -1,0 +1,124 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Item",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "version",
+      "fieldtype": "Link",
+      "label": "Version",
+      "options": "DN Booking Version",
+      "reqd": 1
+    },
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking",
+      "reqd": 1
+    },
+    {
+      "fieldname": "request",
+      "fieldtype": "Link",
+      "label": "Request",
+      "options": "DN Booking Request",
+      "reqd": 1
+    },
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource",
+      "reqd": 1
+    },
+    {
+      "fieldname": "beneficiary",
+      "fieldtype": "Link",
+      "label": "Beneficiary",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "booking_location",
+      "fieldtype": "Link",
+      "label": "Booking Location",
+      "options": "DN Booking Location",
+      "reqd": 1
+    },
+    {
+      "fieldname": "destination",
+      "fieldtype": "Link",
+      "label": "Destination",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "starts_at",
+      "fieldtype": "Datetime",
+      "label": "Starts At"
+    },
+    {
+      "fieldname": "ends_at",
+      "fieldtype": "Datetime",
+      "label": "Ends At"
+    },
+    {
+      "fieldname": "busy_from",
+      "fieldtype": "Datetime",
+      "label": "Busy From"
+    },
+    {
+      "fieldname": "busy_until",
+      "fieldtype": "Datetime",
+      "label": "Busy Until"
+    },
+    {
+      "fieldname": "hold_until",
+      "fieldtype": "Datetime",
+      "label": "Hold Until"
+    },
+    {
+      "fieldname": "checked_in_at",
+      "fieldtype": "Datetime",
+      "label": "Checked In At"
+    },
+    {
+      "fieldname": "completed_at",
+      "fieldtype": "Datetime",
+      "label": "Completed At"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Data",
+      "label": "Status"
+    },
+    {
+      "fieldname": "policy_snapshot",
+      "fieldtype": "JSON",
+      "label": "Policy Snapshot"
+    }
+  ],
+  "field_order": [
+    "version",
+    "booking",
+    "request",
+    "resource",
+    "beneficiary",
+    "booking_location",
+    "destination",
+    "starts_at",
+    "ends_at",
+    "busy_from",
+    "busy_until",
+    "hold_until",
+    "checked_in_at",
+    "completed_at",
+    "status",
+    "policy_snapshot"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

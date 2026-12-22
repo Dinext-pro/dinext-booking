@@ -1,0 +1,64 @@
+{
+  "doctype": "DocType",
+  "name": "DN Closure",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "booking_location",
+      "fieldtype": "Link",
+      "label": "Booking Location",
+      "options": "DN Booking Location",
+      "reqd": 1
+    },
+    {
+      "fieldname": "starts_at",
+      "fieldtype": "Datetime",
+      "label": "Starts At",
+      "reqd": 1
+    },
+    {
+      "fieldname": "ends_at",
+      "fieldtype": "Datetime",
+      "label": "Ends At",
+      "reqd": 1
+    },
+    {
+      "fieldname": "reason",
+      "fieldtype": "Small Text",
+      "label": "Reason"
+    },
+    {
+      "fieldname": "emergency",
+      "fieldtype": "Check",
+      "label": "Emergency",
+      "default": "0"
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    }
+  ],
+  "field_order": [
+    "resource",
+    "booking_location",
+    "starts_at",
+    "ends_at",
+    "reason",
+    "emergency",
+    "enabled"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

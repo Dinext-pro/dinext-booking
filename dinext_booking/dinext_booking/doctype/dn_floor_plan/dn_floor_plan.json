@@ -1,0 +1,132 @@
+{
+  "doctype": "DocType",
+  "name": "DN Floor Plan",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "display_name",
+      "fieldtype": "Data",
+      "label": "Display Name",
+      "reqd": 1
+    },
+    {
+      "fieldname": "booking_location",
+      "fieldtype": "Link",
+      "label": "Booking Location",
+      "options": "DN Booking Location",
+      "reqd": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Draft\nPublished\nArchived",
+      "default": "Draft"
+    },
+    {
+      "fieldname": "revision",
+      "fieldtype": "Int",
+      "label": "Revision"
+    },
+    {
+      "fieldname": "schema_version",
+      "fieldtype": "Int",
+      "label": "Schema Version",
+      "default": "1"
+    },
+    {
+      "fieldname": "source_file",
+      "fieldtype": "Link",
+      "label": "Source File",
+      "options": "File"
+    },
+    {
+      "fieldname": "background_file",
+      "fieldtype": "Link",
+      "label": "Background File",
+      "options": "File"
+    },
+    {
+      "fieldname": "source_page",
+      "fieldtype": "Int",
+      "label": "Source Page"
+    },
+    {
+      "fieldname": "width",
+      "fieldtype": "Int",
+      "label": "Width"
+    },
+    {
+      "fieldname": "height",
+      "fieldtype": "Int",
+      "label": "Height"
+    },
+    {
+      "fieldname": "base_plan",
+      "fieldtype": "Link",
+      "label": "Base Plan",
+      "options": "DN Floor Plan"
+    },
+    {
+      "fieldname": "layers",
+      "fieldtype": "Table",
+      "label": "Layers",
+      "options": "DN Plan Layer"
+    },
+    {
+      "fieldname": "objects",
+      "fieldtype": "Table",
+      "label": "Objects",
+      "options": "DN Plan Object"
+    },
+    {
+      "fieldname": "published_at",
+      "fieldtype": "Datetime",
+      "label": "Published At"
+    },
+    {
+      "fieldname": "published_by",
+      "fieldtype": "Link",
+      "label": "Published By",
+      "options": "User"
+    },
+    {
+      "fieldname": "processing_state",
+      "fieldtype": "Select",
+      "label": "Processing State",
+      "options": "Empty\nPending\nReady\nFailed",
+      "default": "Empty"
+    }
+  ],
+  "field_order": [
+    "display_name",
+    "booking_location",
+    "status",
+    "revision",
+    "schema_version",
+    "source_file",
+    "background_file",
+    "source_page",
+    "width",
+    "height",
+    "base_plan",
+    "layers",
+    "objects",
+    "published_at",
+    "published_by",
+    "processing_state"
+  ],
+  "permissions": [
+    {
+      "role": "Booking Administrator",
+      "read": 1,
+      "select": 1
+    }
+  ],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash",
+  "title_field": "display_name"
+}

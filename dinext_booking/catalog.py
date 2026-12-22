@@ -1,0 +1,170 @@
+"""Read model for configurable resources."""
+
+import math
+
+import frappe
+from dinext_booking.i18n import _
+
+from .access import Access
+from .core import actor, iso, json_value
+from .policies import effective, location_timezone, locations
+
+
+def capabilities(name):
+    doc = frappe.get_cached_doc("DN Resource Type", name)
+    return frozenset(row.capability for row in doc.capabilities) if doc.enabled else frozenset()
+
+
+def type_features(resource_type):
+    result = {}
+    for row in frappe.get_all("DN Resource Type Feature", filters={"resource_type": resource_type},
+                              fields=["feature", "required", "filterable"], order_by="sort_order asc, name asc"):
+        doc = frappe.get_cached_doc("DN Resource Feature", row.feature)
+        if doc.enabled:
+            row.update(display_name=doc.display_name, value_type=doc.value_type, uom=doc.uom,
+                       options=[{"value": v.value, "label": _(v.label, context=f"Dinext Booking feature {doc.name}")}
+                                for v in doc.values])
+            result[row.feature] = row
+    return result
+
+
+def coerce_feature(feature, value):
+    tag = feature.value_type
+    try:
+        if tag == "Boolean" and str(value).lower() in {"0", "1", "true", "false"}:
+            return str(value).lower() in {"1", "true"}
+        if tag == "Integer":
+            return int(value)
+        if tag == "Decimal":
+            result = float(value)
+            if math.isfinite(result):
+                return result
+        if tag == "Text" and isinstance(value, str) and len(value) <= 140:
+            return value
+        options = {row["value"] for row in feature.options}
+        if tag == "Choice" and value in options:
+            return value
+        if tag == "Multiple Choice":
+            values = json_value(value, expected=list)
+            if all(isinstance(entry, str) and entry in options for entry in values):
+                return values
+    except (TypeError, ValueError):
+        pass
+    frappe.throw(_("Invalid resource characteristic value."))
+
+
+def project_feature(feature):
+    return {"id": feature.feature, "label": _(feature.display_name, context="Dinext Booking characteristics"),
+            "type": feature.value_type, "uom": feature.uom, "required": bool(feature.required),
+            "filterable": bool(feature.filterable), "options": feature.options}
+
+
+def project_resource(resource, scope=None, *, with_details=False):
+    scope = scope or Access(actor())
+    category = frappe.get_cached_doc("DN Resource Type", resource.resource_type)
+    result = {
+        "id": resource.name, "code": resource.resource_code,
+        "label": _(resource.display_name, context=f"Dinext Booking resource {resource.name}"),
+        "type": resource.resource_type, "type_label": _(category.display_name, context="Dinext Booking resource types"),
+        "location": resource.booking_location, "capacity": resource.capacity or 0,
+        "capabilities": sorted(capabilities(resource.resource_type)),
+        "can_book": scope.can("Book", resource.booking_location, resource),
+    }
+    if with_details:
+        specs = type_features(resource.resource_type)
+        doc = frappe.get_cached_doc("DN Resource", resource.name)
+        result["features"] = [{**project_feature(specs[f.feature]), "value": coerce_feature(specs[f.feature], f.value)}
+                              for f in doc.features if f.feature in specs]
+        result["description"] = doc.description
+        if "Handover" in result["capabilities"]:
+            result["pickup_location"] = _location_label(resource.pickup_location, scope)
+    return result
+
+
+def _location_label(location, scope):
+    if location and scope.can("View", location):
+        return _(location, context="Dinext Booking location")
+    return None
+
+
+def allowed_locations(scope):
+    result = []
+    uploaded = frappe.get_all("DN Booking Location", filters={"enabled": 1}, fields=[
+        "name", "location", "location_type", "company", "active_floor_plan",
+    ], order_by="location asc")
+    by_scope = {profile.name: [] for profile in uploaded}
+    for resource in frappe.get_all("DN Resource", filters={"enabled": 1}, fields=["name", "resource_type", "booking_location"]):
+        if resource.booking_location in by_scope:
+            by_scope[resource.booking_location].append(resource)
+    for profile in uploaded:
+        ancestors = locations(profile.name)
+        if not (
+            scope.can("View", profile.name, ancestors=ancestors)
+            or any(scope.can("View", profile.name, item, ancestors=ancestors) for item in by_scope[profile.name])
+        ):
+            continue
+        result.append({"id": profile.name, "label": _(profile.location, context="Dinext Booking location"),
+                       "type": profile.location_type, "timezone": location_timezone(profile.name),
+                       "has_plan": bool(profile.active_floor_plan and scope.can("View", profile.name, ancestors=ancestors))})
+    return result
+
+
+def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=None):
+    scope.require("View", location) if not frappe.db.exists("DN Booking Location", location) else None
+    filters = {"booking_location": location, "enabled": 1}
+    if resource_type:
+        filters["resource_type"] = resource_type
+    if capacity:
+        filters["capacity"] = (">=", capacity)
+    ancestors = locations(location)
+    records = frappe.get_all("DN Resource", filters=filters, fields=[
+        "name", "resource_code", "display_name", "resource_type", "booking_location", "capacity",
+        "operational_status", "asset", "pickup_location", "policy", "enabled",
+    ], order_by="display_name asc")
+    visible = [r for r in records if scope.can("View", location, r, ancestors=ancestors) and
+               frappe.get_cached_value("DN Resource Type", r.resource_type, "enabled")]
+    return visible[:limit] if limit else visible
+
+
+def favorites(scope, *, values=None):
+    from frappe.model.utils.user_settings import get_user_settings, update_user_settings
+    raw = json_value(get_user_settings("DN Resource"), expected=dict)
+    saved = raw.get("dinext_booking", {}) if isinstance(raw.get("dinext_booking"), dict) else {}
+    if values is not None:
+        values = json_value(values, expected=dict)
+    source = values if values is not None else saved
+    result = {"favorites": []}
+    names = source.get("favorites")
+    if isinstance(names, list):
+        names = list(dict.fromkeys(x for x in names[:250] if isinstance(x, str)))
+        if names:
+            for resource in frappe.get_all("DN Resource", filters={"name": ("in", names), "enabled": 1},
+                                           fields=["name", "resource_type", "booking_location"]):
+                if scope.can("View", resource.booking_location, resource):
+                    result["favorites"].append(resource.name)
+    location = source.get("location")
+    if isinstance(location, str) and frappe.db.exists("DN Booking Location", location) and scope.can("View", location):
+        result["location"] = location
+    if source.get("view") in ("map", "list", "schedule", "calendar"):
+        result["view"] = source["view"]
+    if isinstance(source.get("type"), str) and frappe.db.exists("DN Resource Type", source["type"]):
+        result["type"] = source["type"]
+    if values is not None:
+        update_user_settings("DN Resource", {"dinext_booking": result})
+    return result
+
+
+def policy_for(scope, name):
+    doc = frappe.get_doc("DN Resource", name)
+    scope.require("View", doc.booking_location, doc)
+    result = effective(doc, include_sources=scope.can("Manage Resources", doc.booking_location, doc))
+    if "values" not in result:
+        result.pop("groups", None)
+    return result
+
+
+def can_open():
+    try:
+        return bool(Access(actor()).operations) or frappe.session.user == "Administrator"
+    except frappe.PermissionError:
+        return False

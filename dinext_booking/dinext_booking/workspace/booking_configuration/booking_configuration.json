@@ -1,0 +1,91 @@
+{
+  "doctype": "Workspace",
+  "name": "Booking Configuration",
+  "title": "Booking Configuration",
+  "label": "Booking Configuration",
+  "module": "Dinext Booking",
+  "public": 1,
+  "icon": "calendar",
+  "sequence_id": 86,
+  "content": "[{\"id\":\"booking-booking_configuration-0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Booking Plan Editor\",\"col\":4}},{\"id\":\"booking-booking_configuration-1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Booking Settings\",\"col\":4}},{\"id\":\"booking-booking_configuration-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Locations\",\"col\":4}},{\"id\":\"booking-booking_configuration-3\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resource Types\",\"col\":4}},{\"id\":\"booking-booking_configuration-4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resources\",\"col\":4}},{\"id\":\"booking-booking_configuration-5\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Characteristics\",\"col\":4}},{\"id\":\"booking-booking_configuration-6\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Policies\",\"col\":4}},{\"id\":\"booking-booking_configuration-7\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Policy Bindings\",\"col\":4}},{\"id\":\"booking-booking_configuration-8\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Location Access\",\"col\":4}},{\"id\":\"booking-booking_configuration-9\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Booking Notification Rule\",\"col\":4}}]",
+  "shortcuts": [
+    {
+      "label": "Booking Plan Editor",
+      "type": "Page",
+      "link_to": "booking-plan-editor",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Booking Settings",
+      "type": "DocType",
+      "link_to": "DN Booking Settings",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Locations",
+      "type": "DocType",
+      "link_to": "DN Booking Location",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Resource Types",
+      "type": "DocType",
+      "link_to": "DN Resource Type",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Resources",
+      "type": "DocType",
+      "link_to": "DN Resource",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Characteristics",
+      "type": "DocType",
+      "link_to": "DN Resource Feature",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Policies",
+      "type": "DocType",
+      "link_to": "DN Booking Policy",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Policy Bindings",
+      "type": "DocType",
+      "link_to": "DN Policy Binding",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Location Access",
+      "type": "DocType",
+      "link_to": "DN Booking Grant",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Booking Notification Rule",
+      "type": "DocType",
+      "link_to": "DN Booking Notification Rule",
+      "doc_view": "List",
+      "color": "Blue"
+    }
+  ],
+  "roles": [
+    {
+      "role": "Booking Administrator"
+    },
+    {
+      "role": "Booking Map Editor"
+    }
+  ]
+}

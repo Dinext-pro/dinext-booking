@@ -1,0 +1,10 @@
+{
+  "doctype": "Page",
+  "name": "booking-operations",
+  "page_name": "booking-operations",
+  "module": "Dinext Booking",
+  "standard": "Yes",
+  "title": "Booking Operations",
+  "system_page": 0,
+  "roles": []
+}

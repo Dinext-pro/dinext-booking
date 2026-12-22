@@ -1,0 +1,148 @@
+"""Scoped utilization and operating records."""
+
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+
+import frappe
+from dinext_booking.i18n import _
+from frappe.utils import getdate
+
+from .access import Access
+from .availability import query
+from .catalog import visible_resources
+from .core import actor, as_local, from_input, iso, json_value, now, utc
+from .policies import WEEKDAYS, effective, location_timezone, locations, seconds_in_day
+
+
+def merge_seconds(intervals):
+    if not intervals:
+        return 0
+    first, last = sorted(intervals)[0]
+    seconds = 0
+    for start, end in sorted(intervals)[1:]:
+        if start <= last:
+            last = max(last, end)
+        else:
+            seconds += (last - first).total_seconds()
+            first, last = start, end
+    return seconds + (last - first).total_seconds()
+
+
+def _intersection(a, b, c, d):
+    left, right = max(a, c), min(b, d)
+    return (left, right) if left < right else None
+
+
+def _subtract(windows, blocked):
+    for first, last in sorted(blocked):
+        residual = []
+        for start, end in windows:
+            if end <= first or last <= start:
+                residual.append((start, end))
+            else:
+                if start < first:
+                    residual.append((start, first))
+                if end > last:
+                    residual.append((last, end))
+        windows = residual
+    return windows
+
+
+def _days(location, from_date, to_date):
+    zone = location_timezone(location)
+    span = (getdate(to_date) - getdate(from_date)).days + 1
+    if not 1 <= span <= 93:
+        frappe.throw(_("Choose a report period of up to 93 days."))
+    return [getdate(from_date) + timedelta(days=i) for i in range(span)], zone
+
+
+def utilization(scope, location, from_date, to_date, resource_type=None):
+    scope.require("View Reports", location)
+    days, zone = _days(location, from_date, to_date)
+    start = from_input(datetime.combine(days[0], time()), zone)
+    end = from_input(datetime.combine(days[-1] + timedelta(days=1), time()), zone)
+    resources = [r for r in visible_resources(scope, location, resource_type) if scope.can("View Reports", location, r)]
+    by_resource = defaultdict(list)
+    ids = [r.name for r in resources]
+    for item in query("DN Booking Item", "resource", ids, where=lambda t: (
+        (t.starts_at < end) & (t.ends_at > start) & t.status.notin(("Cancelled", "Held"))
+    )):
+        by_resource[item.resource].append(item)
+    closures = query("DN Closure", "booking_location", [p.name for p in locations(location)], where=lambda t: (
+        (t.enabled == 1) & (t.starts_at < end) & (t.ends_at > start)
+    ))
+    data = []
+    for resource in resources:
+        policy = effective(resource)
+        holidays = set()
+        if policy["holiday_list"] and not policy["allow_holidays"]:
+            holidays = set(frappe.get_all("Holiday", filters={"parent": policy["holiday_list"],
+                           "holiday_date": ("between", [days[0], days[-1]])}, pluck="holiday_date"))
+        windows = []
+        for day in days:
+            if day in holidays:
+                continue
+            if not policy["hours"]:
+                slots = [(0, 86400)]
+            else:
+                slots = [(seconds_in_day(a), seconds_in_day(b)) for d, a, b in policy["hours"]
+                         if d == WEEKDAYS[day.weekday()]]
+            zero = datetime.combine(day, time())
+            windows.extend((from_input(zero + timedelta(seconds=a), zone),
+                            from_input(zero + timedelta(seconds=b), zone)) for a, b in slots)
+        closed = [(r.starts_at, r.ends_at) for r in closures if not r.resource or r.resource == resource.name]
+        windows = _subtract(windows, closed)
+        planned, recorded = [], []
+        no_show = checked = 0
+        for item in by_resource[resource.name]:
+            if item.status == "No Show":
+                no_show += 1
+            checkin = json_value(item.policy_snapshot, expected=dict)["requires_check_in"]
+            checked += int(bool(checkin and item.starts_at < now()))
+            for a, b in windows:
+                if interval := _intersection(a, b, item.starts_at, item.ends_at):
+                    planned.append(interval)
+                if item.checked_in_at and (finish := min(item.completed_at or now(), item.ends_at)) > item.checked_in_at:
+                    if interval := _intersection(a, b, item.checked_in_at, finish):
+                        recorded.append(interval)
+        capacity = merge_seconds(windows) / 60
+        booked = merge_seconds(planned) / 60
+        used = merge_seconds(recorded) / 60
+        data.append({
+            "resource": resource.name, "label": resource.display_name, "capacity": capacity, "planned": booked,
+            "recorded": used, "planned_percent": round(booked / capacity * 100, 2) if capacity else None,
+            "recorded_percent": round(used / capacity * 100, 2) if capacity else None, "no_shows": no_show,
+            "check_in_count": checked,
+        })
+    return data
+
+
+def operations(scope, location, from_date, to_date, kind=None):
+    term = "Operate" if kind == "equipment" else "Manage Bookings"
+    if not (scope.can("View Reports", location) or scope.can(term, location)):
+        scope.require(term, location)
+    days, zone = _days(location, from_date, to_date)
+    start = from_input(datetime.combine(days[0], time()), zone)
+    end = from_input(datetime.combine(days[-1] + timedelta(days=1), time()), zone)
+    resources = {r.name: r for r in visible_resources(scope, location) if (
+        scope.can("View Reports", location, r) or scope.can(term, location, r)
+    )}
+    status = {
+        "equipment": ("Confirmed", "Issued", "Overdue"),
+        "arrivals": ("Confirmed", "Checked In"), "no-show": ("No Show",),
+        "approvals": ("Held",),
+    }.get(kind)
+    data = query("DN Booking Item", "resource", resources.keys(), where=lambda t: (
+        (t.starts_at < end) & ((t.ends_at > start) | t.status.isin(("Issued", "Overdue")))
+        & (t.status.isin(status) if status else t.status.isnotnull())
+    ))
+    result = []
+    for item in data:
+        r = resources[item.resource]
+        if kind == "equipment" and not json_value(item.policy_snapshot).get("handover"):
+            continue
+        result.append({"booking": item.booking, "item": item.name, "resource": r.name, "label": r.display_name,
+                       "starts_at": iso(item.starts_at), "ends_at": iso(item.ends_at), "status": item.status,
+                       "beneficiary": frappe.db.get_value("User", item.beneficiary, "full_name")
+                       if scope.can(term, location, r) else None})
+    return sorted(result, key=lambda i: (i["starts_at"], i["resource"]))

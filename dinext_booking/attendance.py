@@ -1,0 +1,82 @@
+from datetime import timedelta
+
+import frappe
+from dinext_booking.i18n import _
+
+from .access import Access
+from .availability import CUSTODY
+from .core import change, fail, iso, json_value, now, row
+from .reservations import log_booking, status_from_items
+
+
+def _context(name, user):
+    pointer = frappe.db.get_value("DN Booking Item", name, "booking")
+    if not pointer:
+        frappe.throw(_("The requested booking position is unavailable."), frappe.PermissionError)
+    booking = row("DN Booking", pointer)
+    item = row("DN Booking Item", name)
+    resource = row("DN Resource", item.resource)
+    if item.version != booking.active_version:
+        fail("BOOKING_STATE", _("This booking position is no longer active."))
+    scope = Access(user)
+    if user != item.beneficiary and not scope.can("Manage Bookings", resource.booking_location, resource):
+        frappe.throw(_("You cannot record attendance for this booking."), frappe.PermissionError)
+    scope.require("View", resource.booking_location, resource)
+    return item, resource
+
+
+def check_in(name, user, token=None):
+    item, resource = _context(name, user)
+    if token and resource.qr_token != token:
+        frappe.throw(_("The code does not match the reserved resource."), frappe.PermissionError)
+    if item.status == "Checked In":
+        return {"item": name, "status": item.status, "checked_in_at": iso(item.checked_in_at)}
+    policy = json_value(item.policy_snapshot, expected=dict)
+    if item.status != "Confirmed" or policy["handover"] or not policy["requires_check_in"]:
+        fail("BOOKING_STATE", _("This booking position is not available for check-in."))
+    if policy["requires_qr"] and not token:
+        fail("QR_REQUIRED", _("Scan the code on the resource before checking in."))
+    clock = now()
+    if clock < item.starts_at - timedelta(minutes=policy["early_minutes"]):
+        fail("CHECK_IN_EARLY", _("It is too early to check in."))
+    if clock >= min(item.ends_at, item.starts_at + timedelta(minutes=policy["late_minutes"])):
+        fail("CHECK_IN_LATE", _("The check-in window has closed."))
+    change("DN Booking Item", name, status="Checked In", checked_in_at=clock)
+    status_from_items(item.booking)
+    log_booking(item.booking, "Checked In", user, resource=item.resource)
+    return {"item": name, "status": "Checked In", "checked_in_at": iso(clock)}
+
+
+def check_out(name, user):
+    from .notifications import publish
+
+    item, resource = _context(name, user)
+    if item.status == "Released":
+        return {"item": name, "status": item.status}
+    policy = json_value(item.policy_snapshot, expected=dict)
+    clock = now()
+    if not policy["allow_checkout"] or item.status not in ("Checked In", "Confirmed") or (
+        item.status == "Confirmed" and (clock < item.starts_at or policy["requires_check_in"])
+    ) or policy["handover"] or item.status in CUSTODY:
+        fail("BOOKING_STATE", _("This position cannot be released from the attendance screen."))
+    change("DN Booking Item", name, status="Released", completed_at=clock,
+           busy_until=min(item.busy_until, clock + timedelta(minutes=policy["buffer_after"])))
+    status_from_items(item.booking)
+    log_booking(item.booking, "Released", user, resource=item.resource)
+    frappe.publish_realtime("dinext_booking_availability_changed", {}, after_commit=True)
+    return {"item": name, "status": "Released"}
+
+
+def qr_lookup(user, token):
+    if not isinstance(token, str) or len(token) != 32:
+        frappe.throw(_("The requested resource is unavailable."), frappe.PermissionError)
+    item = frappe.db.get_value("DN Resource", {"qr_token": token, "enabled": 1},
+                               ["name", "booking_location", "resource_type", "display_name"], as_dict=True)
+    if not item or not Access(user).can("View", item.booking_location, item):
+        frappe.throw(_("The requested resource is unavailable."), frappe.PermissionError)
+    rows = frappe.get_all("DN Booking Item", filters={
+        "resource": item.name, "beneficiary": user, "status": ("in", ("Confirmed", "Checked In")),
+        "ends_at": (">", now()),
+    }, fields=["name", "booking", "starts_at"], order_by="starts_at asc", limit=20)
+    return {"resource": item.name, "label": item.display_name,
+            "items": [{"id": r.name, "booking": r.booking, "starts_at": iso(r.starts_at)} for r in rows]}

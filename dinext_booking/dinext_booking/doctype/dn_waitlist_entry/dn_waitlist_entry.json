@@ -1,0 +1,103 @@
+{
+  "doctype": "DocType",
+  "name": "DN Waitlist Entry",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "beneficiary",
+      "fieldtype": "Link",
+      "label": "Beneficiary",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "resource_type",
+      "fieldtype": "Link",
+      "label": "Resource Type",
+      "options": "DN Resource Type"
+    },
+    {
+      "fieldname": "booking_location",
+      "fieldtype": "Link",
+      "label": "Booking Location",
+      "options": "DN Booking Location",
+      "reqd": 1
+    },
+    {
+      "fieldname": "starts_at",
+      "fieldtype": "Datetime",
+      "label": "Starts At"
+    },
+    {
+      "fieldname": "ends_at",
+      "fieldtype": "Datetime",
+      "label": "Ends At"
+    },
+    {
+      "fieldname": "features",
+      "fieldtype": "JSON",
+      "label": "Features"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Waiting\nOffered\nAccepted\nDeclined\nExpired\nCancelled",
+      "default": "Waiting"
+    },
+    {
+      "fieldname": "offered_resource",
+      "fieldtype": "Link",
+      "label": "Offered Resource",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "offer_until",
+      "fieldtype": "Datetime",
+      "label": "Offer Until"
+    },
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking"
+    },
+    {
+      "fieldname": "busy_from",
+      "fieldtype": "Datetime",
+      "label": "Busy From"
+    },
+    {
+      "fieldname": "busy_until",
+      "fieldtype": "Datetime",
+      "label": "Busy Until"
+    }
+  ],
+  "field_order": [
+    "beneficiary",
+    "resource",
+    "resource_type",
+    "booking_location",
+    "starts_at",
+    "ends_at",
+    "features",
+    "status",
+    "offered_resource",
+    "offer_until",
+    "booking",
+    "busy_from",
+    "busy_until"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

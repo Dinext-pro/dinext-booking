@@ -1,0 +1,67 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Version",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking",
+      "reqd": 1
+    },
+    {
+      "fieldname": "request",
+      "fieldtype": "Link",
+      "label": "Request",
+      "options": "DN Booking Request",
+      "reqd": 1
+    },
+    {
+      "fieldname": "version_number",
+      "fieldtype": "Int",
+      "label": "Version Number"
+    },
+    {
+      "fieldname": "starts_at",
+      "fieldtype": "Datetime",
+      "label": "Starts At"
+    },
+    {
+      "fieldname": "ends_at",
+      "fieldtype": "Datetime",
+      "label": "Ends At"
+    },
+    {
+      "fieldname": "timezone",
+      "fieldtype": "Data",
+      "label": "Timezone"
+    },
+    {
+      "fieldname": "purpose",
+      "fieldtype": "Small Text",
+      "label": "Purpose"
+    },
+    {
+      "fieldname": "participant_count",
+      "fieldtype": "Int",
+      "label": "Participant Count"
+    }
+  ],
+  "field_order": [
+    "booking",
+    "request",
+    "version_number",
+    "starts_at",
+    "ends_at",
+    "timezone",
+    "purpose",
+    "participant_count"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

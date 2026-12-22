@@ -1,0 +1,77 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "organizer",
+      "fieldtype": "Link",
+      "label": "Organizer",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "series",
+      "fieldtype": "Link",
+      "label": "Series",
+      "options": "DN Booking Series"
+    },
+    {
+      "fieldname": "occurrence_key",
+      "fieldtype": "Data",
+      "label": "Occurrence Key",
+      "unique": 1
+    },
+    {
+      "fieldname": "active_version",
+      "fieldtype": "Link",
+      "label": "Active Version",
+      "options": "DN Booking Version"
+    },
+    {
+      "fieldname": "proposed_version",
+      "fieldtype": "Link",
+      "label": "Proposed Version",
+      "options": "DN Booking Version"
+    },
+    {
+      "fieldname": "event",
+      "fieldtype": "Link",
+      "label": "Event",
+      "options": "Event",
+      "unique": 1
+    },
+    {
+      "fieldname": "project",
+      "fieldtype": "Data",
+      "label": "Project"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Data",
+      "label": "Status"
+    },
+    {
+      "fieldname": "event_intent",
+      "fieldtype": "JSON",
+      "label": "Event Intent"
+    }
+  ],
+  "field_order": [
+    "organizer",
+    "series",
+    "occurrence_key",
+    "active_version",
+    "proposed_version",
+    "event",
+    "project",
+    "status",
+    "event_intent"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

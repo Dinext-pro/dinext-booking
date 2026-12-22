@@ -1,0 +1,44 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Exception",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "series",
+      "fieldtype": "Link",
+      "label": "Series",
+      "options": "DN Booking Series",
+      "reqd": 1
+    },
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking"
+    },
+    {
+      "fieldname": "original_start",
+      "fieldtype": "Datetime",
+      "label": "Original Start"
+    },
+    {
+      "fieldname": "action",
+      "fieldtype": "Select",
+      "label": "Action",
+      "options": "Skip\nMove\nCancel",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "series",
+    "booking",
+    "original_start",
+    "action"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}
