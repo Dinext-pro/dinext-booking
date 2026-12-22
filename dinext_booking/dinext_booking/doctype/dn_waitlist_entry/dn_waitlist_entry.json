@@ -60,6 +60,11 @@
       "options": "DN Resource"
     },
     {
+      "fieldname": "offered_start",
+      "fieldtype": "Datetime",
+      "label": "Offered Start"
+    },
+    {
       "fieldname": "offer_until",
       "fieldtype": "Datetime",
       "label": "Offer Until"
@@ -91,6 +96,7 @@
     "features",
     "status",
     "offered_resource",
+    "offered_start",
     "offer_until",
     "booking",
     "busy_from",

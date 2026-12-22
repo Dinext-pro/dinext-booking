@@ -4,9 +4,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from dinext_booking import attendance, equipment, recurrence, reservations, waitlist
+from dinext_booking import assignments, attendance, equipment, jobs, notifications, recurrence, reporting, reservations, waitlist
 from dinext_booking.access import Access
-from dinext_booking.api.v1 import availability, bookings
+from dinext_booking.api.v1 import availability, bookings, incidents
 from dinext_booking.core import Conflict, change, from_input, insert, iso, now, row
 from dinext_booking.policies import effective
 from dinext_booking.tests.factories import grant, make_calendar_slot, make_location, make_policy, make_resource, make_user, request
@@ -202,3 +202,114 @@ class BookingTestCase(FrappeTestCase):
         returned = waitlist.respond(self.beta.name, entry["entry"], True)
         self.assertEqual(returned["status"], "Accepted")
         self.assertEqual(frappe.db.count("DN Booking Item", {"resource": self.desk.name, "status": "Confirmed"}), 1)
+
+    def test_AT_14_SERIES_09_assignment_release_and_protected_reservation(self):
+        resource = make_resource(self.dom.name, capabilities=("Map", "Assignment"))
+        start, end = self.slot
+        assignment = assignments.assign("Administrator", resource.name, iso(start), iso(end), self.alpha.name)
+        with self.assertRaises(Conflict) as refused:
+            self.place(self.beta.name, resource.name)
+        self.assertEqual(refused.exception.code, "ASSIGNED")
+        released = assignments.release(self.alpha.name, assignment["assignment"], iso(start), iso(end))
+        self.assertEqual(self.place(self.beta.name, resource.name)["status"], "Confirmed")
+        with self.assertRaises(Conflict) as protected:
+            assignments.revoke_release(self.alpha.name, released["release"])
+        self.assertEqual(protected.exception.code, "BOOKING_CONFLICT")
+
+    def test_AT_15_no_show_offers_the_remaining_bookable_period(self):
+        policy = make_policy(requires_check_in=True, late_minutes=10, offer_minutes=10)
+        desk = make_resource(self.dom.name, policy=policy.name)
+        item = self.item_for(self.place(self.alpha.name, desk.name))
+        start, end = self.slot
+        entry = waitlist.join(self.beta.name, self.dom.name, iso(start), iso(end), desk.name)["entry"]
+        late = start + timedelta(minutes=10)
+        with (patch("dinext_booking.jobs.now", return_value=late),
+              patch("dinext_booking.waitlist.now", return_value=late),
+              patch("dinext_booking.reservations.now", return_value=late)):
+            jobs.reconcile_use()
+            self.assertEqual(frappe.db.get_value("DN Booking Item", item.name, "status"), "No Show")
+            waitlist.process()
+            offered = frappe.get_doc("DN Waitlist Entry", entry)
+            self.assertEqual(offered.status, "Offered")
+            self.assertEqual(offered.starts_at, start)
+            self.assertEqual(offered.offered_start, start + timedelta(minutes=30))
+            booking = waitlist.respond(self.beta.name, entry, True)["booking"]
+        self.assertEqual(self.item_for({"bookings": [booking]}).starts_at, offered.offered_start)
+
+    def test_AT_16_equipment_remains_unavailable_after_expected_return(self):
+        resource = make_resource(self.dom.name, capabilities=("Handover",))
+        item = self.item_for(self.place(self.alpha.name, resource.name))
+        operator = make_user("Booking Operator")
+        grant(operator.name, self.dom.name, "View", "Operate")
+        with patch("dinext_booking.equipment.now", return_value=item.starts_at):
+            equipment.handover(item.name, operator.name, "Issue")
+        late = item.ends_at + timedelta(minutes=15)
+        with (patch("dinext_booking.jobs.now", return_value=late),
+              patch("dinext_booking.reservations.now", return_value=late)):
+            jobs.reconcile_use()
+            self.assertEqual(frappe.db.get_value("DN Booking Item", item.name, "status"), "Overdue")
+            with self.assertRaises(Conflict) as refused:
+                self.place(self.beta.name, resource.name, start=late, end=late + timedelta(hours=1))
+            self.assertEqual(refused.exception.code, "BUSY")
+        self.assertEqual(frappe.db.get_value("DN Resource", resource.name, "current_holder"), self.alpha.name)
+
+    def test_AT_23_report_planned_and_recorded_against_net_capacity(self):
+        from dinext_booking.policies import WEEKDAYS
+
+        start = self.slot[0]
+        end = start + timedelta(hours=4)
+        building = make_location(group=True)
+        lab = make_location(parent=building.location)
+        policy = insert("DN Booking Policy", display_name=frappe.generate_hash(length=12), opening_mode="Set",
+                        hours=[{"weekday": WEEKDAYS[start.weekday()], "opens_at": "09:00:00", "closes_at": "17:00:00"}])
+        first = make_resource(lab.name, policy=policy.name)
+        resources = [first, *(make_resource(lab.name, category=first.resource_type, policy=policy.name)
+                              for _ in range(9))]
+        for resource in resources[8:]:
+            assignments.close_scope("Administrator", lab.name, resource.name, iso(start - timedelta(hours=1)),
+                                    iso(start + timedelta(hours=7)), "Test closure")
+        booking = self.place("Administrator", *(r.name for r in resources[:8]), start=start, end=end)["bookings"][0]
+        version = frappe.db.get_value("DN Booking", booking, "active_version")
+        for item in reservations.version_items(version):
+            change("DN Booking Item", item.name, status="Completed", checked_in_at=start,
+                   completed_at=start + timedelta(hours=3))
+        rows = reporting.utilization(Access("Administrator"), building.name, start.date(), start.date())
+        capacity = sum(r["capacity"] for r in rows)
+        self.assertEqual(capacity, 3840)
+        self.assertEqual(sum(r["planned"] for r in rows) / capacity, .5)
+        self.assertEqual(sum(r["recorded"] for r in rows) / capacity, .375)
+        self.assertEqual(len([r for r in rows if r["planned_percent"] is None]), 2)
+
+    def test_AT_18_AT_19_incident_without_helpdesk_and_active_reservations(self):
+        frappe.set_user(self.alpha.name)
+        failure = "The synthetic item needs inspection"
+        with patch("dinext_booking.integrations.helpdesk.settings", return_value=frappe._dict(enable_helpdesk=False)):
+            saved = incidents.create(self.desk.name, failure, frappe.generate_hash(length=22))
+        self.assertIsNone(saved["ticket"])
+        incident = frappe.get_doc("DN Resource Incident", saved["incident"])
+        self.assertEqual((incident.resource, incident.reported_by, incident.status), (self.desk.name, self.alpha.name, "Open"))
+        self.assertEqual(self.place(self.alpha.name, self.desk.name)["status"], "Confirmed")
+
+    def test_AT_25_I18N_07_delivery_retry_keeps_booking_and_uses_recipient_language(self):
+        from dinext_booking.i18n import _
+
+        russian = make_user("Booking User", lang="ru")
+        grant(russian.name, self.dom.name, "View", "Book")
+        with patch("dinext_booking.notifications.channels", return_value=[("Email", None)]):
+            booking = self.place(russian.name, self.desk.name)["bookings"][0]
+        delivery = frappe.db.get_value("DN Booking Outbox", {"booking": booking, "event": "Confirmed"}, "name")
+        self.assertTrue(delivery)
+        with (patch("dinext_booking.notifications.frappe.sendmail", side_effect=OSError("test provider unavailable")),
+              patch("dinext_booking.notifications.frappe.log_error")):
+            notifications._deliver(delivery)
+        pending = frappe.get_doc("DN Booking Outbox", delivery)
+        self.assertEqual((pending.status, pending.attempts), ("Pending", 1))
+        self.assertEqual(frappe.db.get_value("DN Booking", booking, "status"), "Confirmed")
+        with (patch("dinext_booking.notifications.now", return_value=pending.next_attempt_at),
+              patch("dinext_booking.notifications.frappe.sendmail") as mail):
+            notifications._deliver(delivery)
+            notifications._deliver(delivery)
+        mail.assert_called_once()
+        self.assertEqual(mail.call_args.kwargs["recipients"], [russian.name])
+        self.assertEqual(mail.call_args.kwargs["message"], _("Your booking was confirmed.",lang="ru"))
+        self.assertEqual(frappe.db.get_value("DN Booking Outbox", delivery, "status"), "Sent")

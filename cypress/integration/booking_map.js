@@ -138,9 +138,11 @@ if(Cypress.env("desktopSmoke")){
             cy.wrap(sheets).each(href=>cy.request(href).its("status").should("eq",200));
         });
         cy.visit("/apps");
-        cy.get(".apps").should("have.css","display","grid").and("be.visible");
-        cy.get('img[src="/assets/raven_cloud/logo.png"]').should("be.visible")
-            .and(($img)=>expect($img[0].naturalWidth).to.be.greaterThan(0));
+        cy.get(".apps-container > .apps").should("have.css","display","grid").and("be.visible");
+        cy.get('.app-logo[app-name="raven_cloud"] img').should("be.visible").and(($img)=>{
+            expect(new URL($img[0].src).pathname).to.match(/\.png$/);
+            expect($img[0].naturalWidth).to.be.greaterThan(0);
+        });
         cy.get(".app-title").first().invoke("css","font-family").should("include","Inter");
         cy.get('link[rel="stylesheet"][href*="/website_theme/"]').first().invoke("attr","href").then(href=>
             cy.request(href).its("status").should("eq",200));

@@ -98,22 +98,29 @@ def _send(delivery):
 
 
 def drain():
+    config = settings()
+    if not config.enabled:
+        return
     pending = frappe.get_all("DN Booking Outbox", filters={
         "status": "Pending", "next_attempt_at": ("<=", now()),
-    }, pluck="name", order_by="next_attempt_at asc", limit=settings().scheduler_batch)
+    }, pluck="name", order_by="next_attempt_at asc", limit=config.scheduler_batch)
     for name in pending:
-        delivery = row("DN Booking Outbox", name)
-        if delivery.status != "Pending" or delivery.next_attempt_at > now():
-            continue
-        point = "dn_delivery"
-        frappe.db.savepoint(point)
-        try:
-            _send(delivery)
-        except Exception:
-            frappe.db.rollback(save_point=point)
-            attempts = delivery.attempts + 1
-            change("DN Booking Outbox", name, attempts=attempts,
-                   next_attempt_at=now() + timedelta(minutes=min(60, 2 ** min(attempts, 6))))
-            frappe.log_error(title=_("Booking notification could not be sent."))
-        else:
-            change("DN Booking Outbox", name, status="Sent", sent_at=now())
+        _deliver(name)
+
+
+def _deliver(name):
+    delivery = row("DN Booking Outbox", name)
+    if delivery.status != "Pending" or delivery.next_attempt_at > now():
+        return
+    point = "dn_delivery"
+    frappe.db.savepoint(point)
+    try:
+        _send(delivery)
+    except Exception:
+        frappe.db.rollback(save_point=point)
+        attempts = delivery.attempts + 1
+        change("DN Booking Outbox", name, attempts=attempts,
+               next_attempt_at=now() + timedelta(minutes=min(60, 2 ** min(attempts, 6))))
+        frappe.log_error(title=_("Booking notification could not be sent."))
+    else:
+        change("DN Booking Outbox", name, status="Sent", sent_at=now())

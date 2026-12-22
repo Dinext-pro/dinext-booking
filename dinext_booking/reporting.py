@@ -1,7 +1,7 @@
 """Scoped utilization and operating records."""
 
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 
 import frappe
 from dinext_booking.i18n import _
@@ -10,7 +10,7 @@ from frappe.utils import getdate
 from .access import Access
 from .availability import query
 from .catalog import visible_resources
-from .core import actor, as_local, from_input, iso, json_value, now, utc
+from .core import from_input, iso, json_value, now
 from .policies import WEEKDAYS, effective, location_timezone, locations, seconds_in_day
 
 
@@ -56,24 +56,35 @@ def _days(location, from_date, to_date):
     return [getdate(from_date) + timedelta(days=i) for i in range(span)], zone
 
 
+def _bounds(days, timezone):
+    return (from_input(datetime.combine(days[0], time()), timezone),
+            from_input(datetime.combine(days[-1] + timedelta(days=1), time()), timezone))
+
+
 def utilization(scope, location, from_date, to_date, resource_type=None):
     scope.require("View Reports", location)
-    days, zone = _days(location, from_date, to_date)
-    start = from_input(datetime.combine(days[0], time()), zone)
-    end = from_input(datetime.combine(days[-1] + timedelta(days=1), time()), zone)
-    resources = [r for r in visible_resources(scope, location, resource_type) if scope.can("View Reports", location, r)]
+    days, _ = _days(location, from_date, to_date)
+    resources = [r for r in visible_resources(scope, location, resource_type)
+                 if scope.can("View Reports", r.booking_location, r)]
+    if not resources:
+        return []
+    places = {r.booking_location for r in resources}
+    ancestors = {place: {profile.name for profile in locations(place)} for place in places}
+    bounds = [_bounds(days, location_timezone(place)) for place in places]
+    start, end = min(a for a, _ in bounds), max(b for _, b in bounds)
     by_resource = defaultdict(list)
     ids = [r.name for r in resources]
     for item in query("DN Booking Item", "resource", ids, where=lambda t: (
         (t.starts_at < end) & (t.ends_at > start) & t.status.notin(("Cancelled", "Held"))
     )):
         by_resource[item.resource].append(item)
-    closures = query("DN Closure", "booking_location", [p.name for p in locations(location)], where=lambda t: (
+    closures = query("DN Closure", "booking_location", set().union(*ancestors.values()), where=lambda t: (
         (t.enabled == 1) & (t.starts_at < end) & (t.ends_at > start)
     ))
     data = []
     for resource in resources:
         policy = effective(resource)
+        zone = policy["timezone"]
         holidays = set()
         if policy["holiday_list"] and not policy["allow_holidays"]:
             holidays = set(frappe.get_all("Holiday", filters={"parent": policy["holiday_list"],
@@ -90,7 +101,8 @@ def utilization(scope, location, from_date, to_date, resource_type=None):
             zero = datetime.combine(day, time())
             windows.extend((from_input(zero + timedelta(seconds=a), zone),
                             from_input(zero + timedelta(seconds=b), zone)) for a, b in slots)
-        closed = [(r.starts_at, r.ends_at) for r in closures if not r.resource or r.resource == resource.name]
+        closed = [(r.starts_at, r.ends_at) for r in closures if r.booking_location in ancestors[resource.booking_location]
+                  and (not r.resource or r.resource == resource.name)]
         windows = _subtract(windows, closed)
         planned, recorded = [], []
         no_show = checked = 0
@@ -122,10 +134,9 @@ def operations(scope, location, from_date, to_date, kind=None):
     if not (scope.can("View Reports", location) or scope.can(term, location)):
         scope.require(term, location)
     days, zone = _days(location, from_date, to_date)
-    start = from_input(datetime.combine(days[0], time()), zone)
-    end = from_input(datetime.combine(days[-1] + timedelta(days=1), time()), zone)
+    start, end = _bounds(days, zone)
     resources = {r.name: r for r in visible_resources(scope, location) if (
-        scope.can("View Reports", location, r) or scope.can(term, location, r)
+        scope.can("View Reports", r.booking_location, r) or scope.can(term, r.booking_location, r)
     )}
     status = {
         "equipment": ("Confirmed", "Issued", "Overdue"),
@@ -144,5 +155,5 @@ def operations(scope, location, from_date, to_date, kind=None):
         result.append({"booking": item.booking, "item": item.name, "resource": r.name, "label": r.display_name,
                        "starts_at": iso(item.starts_at), "ends_at": iso(item.ends_at), "status": item.status,
                        "beneficiary": frappe.db.get_value("User", item.beneficiary, "full_name")
-                       if scope.can(term, location, r) else None})
+                       if scope.can(term, r.booking_location, r) else None})
     return sorted(result, key=lambda i: (i["starts_at"], i["resource"]))

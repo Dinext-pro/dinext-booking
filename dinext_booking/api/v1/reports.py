@@ -1,8 +1,6 @@
 import frappe
-from dinext_booking.i18n import _
-
 from dinext_booking.access import Access
-from dinext_booking.core import actor, iso, now
+from dinext_booking.core import actor, iso
 from dinext_booking.reporting import operations, utilization
 
 
@@ -15,15 +13,19 @@ def summary(location: str, from_date: str, to_date: str, resource_type: str | No
 def operating(location: str, from_date: str, to_date: str, kind: str | None = None):
     scope = Access(actor())
     if kind in ("queue", "assignments", "closures", "incidents"):
-        scope.require("View Reports" if scope.can("View Reports", location) else "Manage Resources", location)
+        operation = "View Reports" if scope.can("View Reports", location) else "Manage Resources"
+        scope.require("View", location)
+        scope.require(operation, location)
+        resources = frappe.get_all("DN Resource", filters={"booking_location": location},
+                                    fields=["name", "resource_type", "booking_location"])
+        ids = {r.name for r in resources if scope.can("View", location, r) and scope.can(operation, location, r)}
         if kind == "queue":
             rows = frappe.get_all("DN Waitlist Entry", filters={"booking_location": location}, fields=[
-                "name", "resource", "status", "starts_at", "ends_at",
+                "name", "resource", "offered_resource", "status", "starts_at", "ends_at",
             ], order_by="creation asc", limit=200)
-            return [{"item": r.name, "label": r.resource, "status": r.status,
-                     "starts_at": iso(r.starts_at), "ends_at": iso(r.ends_at)} for r in rows]
-        ids = frappe.get_all("DN Resource", filters={"booking_location": location}, pluck="name")
-        ids = [name for name in ids if scope.can("View", location, frappe.get_doc("DN Resource", name))]
+            return [{"item": r.name, "label": r.offered_resource or r.resource, "status": r.status,
+                     "starts_at": iso(r.starts_at), "ends_at": iso(r.ends_at)} for r in rows
+                    if not (r.offered_resource or r.resource) or (r.offered_resource or r.resource) in ids]
         if kind == "assignments" and ids:
             rows = frappe.get_all("DN Assignment", filters={"resource": ("in", ids), "enabled": 1},
                                   fields=["name", "resource", "valid_from", "valid_until"], limit=200)

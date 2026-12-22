@@ -21,10 +21,18 @@ def respond(entry: str, accept: int, request_id: str):
 def list_my():
     who = actor()
     records = frappe.get_all("DN Waitlist Entry", filters={"beneficiary": who}, fields=[
-        "name", "booking_location", "resource", "offered_resource", "status", "starts_at", "ends_at", "offer_until", "booking",
+        "name", "booking_location", "resource", "offered_resource", "status", "starts_at", "ends_at",
+        "offered_start", "offer_until", "booking",
     ], order_by="creation desc", limit=100)
     from dinext_booking.access import Access
     access = Access(who)
-    return [{"id": r.name, "location": r.booking_location, "resource": r.offered_resource or r.resource,
-             "status": r.status, "starts_at": iso(r.starts_at), "ends_at": iso(r.ends_at),
-             "offer_until": iso(r.offer_until), "booking": r.booking} for r in records if access.can("View", r.booking_location)]
+    visible = []
+    for record in records:
+        resource = record.offered_resource or record.resource
+        doc = frappe.get_cached_doc("DN Resource", resource) if resource else None
+        if not access.can("View", doc.booking_location if doc else record.booking_location, doc):
+            continue
+        visible.append({"id": record.name, "location": record.booking_location, "resource": resource,
+                        "status": record.status, "starts_at": iso(record.offered_start or record.starts_at),
+                        "ends_at": iso(record.ends_at), "offer_until": iso(record.offer_until), "booking": record.booking})
+    return visible
