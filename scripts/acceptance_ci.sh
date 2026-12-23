@@ -4,6 +4,8 @@ set -euo pipefail
 : "${GITHUB_WORKSPACE:?}"
 artifacts="$RUNNER_TEMP/booking-acceptance"
 mkdir -p "$artifacts"
+browser_tools="$RUNNER_TEMP/booking-browser"
+npm install --prefix "$browser_tools" --no-save --no-package-lock --no-audit --no-fund cypress@13.17.0
 bench init --frappe-path https://github.com/Dinext-pro/dinext_platform.git --frappe-branch dinext/main/v15 --skip-redis-config-generation --skip-assets "$RUNNER_TEMP/booking-bench"
 cd "$RUNNER_TEMP/booking-bench"
 bench set-config -g redis_cache redis://127.0.0.1:6379/0
@@ -37,6 +39,6 @@ for attempt in $(seq 1 50); do
   sleep 1
 done
 curl -fsS --max-time 3 http://localhost:8000/api/method/ping >/dev/null
-FRAPPE_BENCH="$PWD" DINEXT_BOOKING_SCREENSHOTS="$artifacts/screenshots" xvfb-run -a node apps/frappe/node_modules/cypress/bin/cypress run \
+FRAPPE_BENCH="$PWD" DINEXT_BOOKING_SCREENSHOTS="$artifacts/screenshots" xvfb-run -a "$browser_tools/node_modules/.bin/cypress" run \
   --project "$GITHUB_WORKSPACE" --headless --browser electron --config baseUrl=http://localhost:8000 \
   --reporter junit --reporter-options "mochaFile=$artifacts/browser-[hash].xml"
