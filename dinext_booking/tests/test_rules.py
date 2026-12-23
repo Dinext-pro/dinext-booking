@@ -5,11 +5,12 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from dinext_booking.access import Access
+from dinext_booking.api.v1.resources import search
 from dinext_booking.availability import covered
 from dinext_booking.catalog import type_features, visible_resources
 from dinext_booking.core import Conflict, actor, insert, iso
 from dinext_booking.i18n import _
-from dinext_booking.policies import check_window, defaults, effective, rule_value
+from dinext_booking.policies import check_window, defaults, effective, effective_many, rule_value
 from dinext_booking.reporting import merge_seconds
 from dinext_booking.tests.factories import grant, make_location, make_resource, make_user, make_policy
 
@@ -86,6 +87,14 @@ class TestRules(FrappeTestCase):
         self.assertEqual(configured["sources"]["buffer_before"],own.policy)
         self.assertEqual(rule_value("buffer_after","Disable",""),0)
         self.assertFalse(rule_value("requires_check_in","Disable",""))
+        binding = make_policy(buffer_before=15)
+        insert("DN Policy Binding", booking_location=site.name, resource_type=shared.resource_type,
+               policy=binding.name, enabled=1)
+        scopes = {site.name: Access("Administrator").ancestors(site.name)}
+        batch = effective_many([shared, own], scopes)
+        self.assertEqual(batch, {shared.name: effective(shared), own.name: effective(own)})
+        self.assertEqual(batch[shared.name]["buffer_before"], 15)
+        self.assertEqual(batch[own.name]["buffer_before"], 0)
 
     def test_ACL_03_ACL_04_parent_map_filters_restricted_child(self):
         frappe.set_user("Administrator")
@@ -103,13 +112,35 @@ class TestRules(FrappeTestCase):
         frappe.set_user("Administrator")
         place=make_location()
         equipment=make_resource(place.name,capabilities=("Map","Handover","Features"))
+        restricted = make_resource(place.name, category=equipment.resource_type)
         feature=insert("DN Resource Feature",display_name=frappe.generate_hash(length=12),
                        value_type="Integer",enabled=1)
         insert("DN Resource Type Feature",resource_type=equipment.resource_type,
                feature=feature.name,required=1,filterable=1)
         equipment.append("features",{"feature":feature.name,"value":"3"})
+        equipment.description = "Adjustable height"
         equipment.save(ignore_permissions=True)
+        restricted.append("features", {"feature": feature.name, "value": "5"})
+        restricted.save(ignore_permissions=True)
         self.assertTrue(type_features(equipment.resource_type)[feature.name].filterable)
+
+        person = make_user("Booking User")
+        with patch("dinext_booking.jobs.frappe.enqueue"):
+            grant(person.name, place.name, "View", "Book")
+            insert("DN Booking Grant", subject_type="User", subject=person.name, booking_location=place.name,
+                   resource=restricted.name, operation="View", effect="Deny", enabled=1)
+        frappe.set_user(person.name)
+        try:
+            projected = search(place.name)
+            [visible] = projected["resources"]
+            self.assertEqual(visible["id"], equipment.name)
+            self.assertEqual(visible["description"], "Adjustable height")
+            self.assertEqual(visible["features"][0]["value"], 3)
+            self.assertEqual([definition["id"] for definition in projected["filters"]], [feature.name])
+            self.assertEqual(search(place.name, features={feature.name: 3})["resources"], [visible])
+            self.assertEqual(search(place.name, features={feature.name: 5})["resources"], [])
+        finally:
+            frappe.set_user("Administrator")
 
     def test_I18N_05_I18N_08_booking_translation_overrides(self):
         frappe.set_user("Administrator")

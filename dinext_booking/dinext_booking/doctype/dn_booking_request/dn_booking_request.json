@@ -16,7 +16,7 @@
       "fieldname": "operation",
       "fieldtype": "Select",
       "label": "Operation",
-      "options": "Create\nReschedule",
+      "options": "Create\nReschedule\nExtend",
       "reqd": 1
     },
     {

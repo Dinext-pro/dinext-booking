@@ -185,7 +185,7 @@ class BookingTestCase(FrappeTestCase):
         starts = [frappe.db.get_value("DN Booking Version", version, "starts_at") for version in versions]
         self.assertEqual(starts, [start, shifted_start, shifted_start + timedelta(days=7)])
 
-    def test_SERIES_03_preview_identifies_conflicting_occurrence(self):
+    def test_AT_09_SERIES_03_preview_identifies_conflicting_occurrence(self):
         before, after = (moment + timedelta(weeks=2) for moment in self.slot)
         self.place(self.beta.name, self.desk.name, start=before, end=after)
         data = request(self.desk.name)
@@ -199,7 +199,7 @@ class BookingTestCase(FrappeTestCase):
             frappe.db.rollback(save_point="series_conflict")
         self.assertFalse(frappe.db.exists("DN Booking Series", {"organizer": self.alpha.name}))
 
-    def test_VISIT_03_VISIT_04_explicit_qr_only(self):
+    def test_AT_24_VISIT_03_VISIT_04_explicit_qr_only(self):
         first = make_resource(self.dom.name, policy=make_policy(requires_check_in=True, requires_qr=True).name)
         item = self.item_for(self.place(self.alpha.name, first.name))
         with patch("dinext_booking.attendance.now", return_value=item.starts_at):
@@ -209,7 +209,7 @@ class BookingTestCase(FrappeTestCase):
             self.assertEqual(one, attendance.check_in(item.name, self.alpha.name, first.qr_token))
         self.assertEqual(frappe.db.count("DN Booking Log", {"booking": item.booking, "action": "Checked In"}), 1)
 
-    def test_EQUIP_01_EQUIP_06_EQUIP_10_custody(self):
+    def test_AT_17_EQUIP_01_EQUIP_06_EQUIP_10_custody(self):
         tech1, tech2 = (make_resource(self.dom.name, capabilities=("Handover",)) for _ in range(2))
         result = self.place(self.alpha.name, tech1.name, tech2.name)
         operator = make_user("Booking Operator")

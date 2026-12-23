@@ -23,14 +23,22 @@ module.exports = {
                     {encoding:"utf8",timeout:90000,cwd:bench});
                 return JSON.parse(res.trim().split("\n").at(-1));
             };
-            function fixtures(method,args) {
+            function fixtures(method, args, module = "ui_test_helpers") {
                 const url = run("frappe.utils.get_site_url",[site]);
                 if (new URL(url).origin !== new URL(config.baseUrl).origin) {
                     throw new Error("Booking browser fixtures must use the configured test site.");
                 }
-                return run("dinext_booking.tests.ui_test_helpers." + method,args);
+                return run("dinext_booking.tests." + module + "." + method, args);
             }
-            on("task",{seedBooking:()=>fixtures("seed",[1]),cleanupBooking:(data)=>fixtures("cleanup",[data])});
+            on("task", {
+                seedBooking: mode => fixtures("seed", [mode ?? 1]),
+                cleanupBooking: data => fixtures("cleanup", [data]),
+                revokeBookingMembership: data => fixtures("revoke_membership", [data]),
+                seedActiveBooking: () => fixtures("seed", undefined, "extension_test_helpers"),
+                cleanupActiveBooking: data => fixtures("cleanup", [data], "extension_test_helpers"),
+                seedBookingIntegrations: () => fixtures("seed", undefined, "ui_integration_helpers"),
+                cleanupBookingIntegrations: data => fixtures("cleanup", [data], "ui_integration_helpers"),
+            });
             return config;
         }
     }

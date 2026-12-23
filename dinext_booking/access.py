@@ -15,6 +15,12 @@ CONFIG_ROLE = "Booking Administrator"
 class Access:
     def __init__(self, user):
         self.user = user
+        self._ancestors = {}
+
+    def ancestors(self, location):
+        if location not in self._ancestors:
+            self._ancestors[location] = locations(location)
+        return self._ancestors[location]
 
     @cached_property
     def subjects(self):
@@ -69,7 +75,7 @@ class Access:
             return False
         if self.operations is not None and operation not in self.operations:
             return False
-        profile = ancestors if ancestors is not None else locations(location) if location else []
+        profile = ancestors if ancestors is not None else self.ancestors(location)
         hierarchy = [item.name for item in profile]
         if any(not item.enabled for item in profile) and operation not in {"Manage Resources", "Edit Map", "Publish Map"}:
             return False

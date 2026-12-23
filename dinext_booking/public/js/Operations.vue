@@ -13,6 +13,10 @@
     <label>{{ __("Report") }}<select v-model="kind" data-cy="operations-report">
       <option v-for="entry in kinds" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
     </select></label>
+    <label v-if="kind==='usage'">{{ __("Resource Type") }}<select v-model="category" data-cy="operations-type">
+      <option value="">{{ __("All types") }}</option>
+      <option v-for="entry in types" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
+    </select></label>
     <button type="button" class="dn-primary" :disabled="!location" @click="refresh">{{ __("Show report") }}</button>
     <button type="button" v-if="rows.length" @click="exportReport">{{ __("Download CSV") }}</button>
   </div>
@@ -20,7 +24,7 @@
   <div v-else-if="kind==='usage'" class="dn-operating">
     <svg v-if="plan" class="dn-heatmap" :viewBox="'0 0 '+plan.width+' '+plan.height" :aria-label="__('Utilization map')">
       <image :href="plan.background" :width="plan.width" :height="plan.height"/>
-      <g v-for="s in plan.objects.filter((r)=>r.resource)" :key="s.object_key" :opacity="opacity(s.resource)">
+      <g v-for="s in plan.objects.filter((r)=>usage.has(r.resource))" :key="s.object_key" :opacity="opacity(s.resource)">
         <rect v-if="s.shape==='rectangle'" :x="s.x-s.width/2" :y="s.y-s.height/2" :width="s.width" :height="s.height"
           :transform="'rotate('+s.rotation+' '+s.x+' '+s.y+')'"/>
         <polygon v-else-if="s.shape==='polygon'" :points="s.points.map((p)=>p.join(',')).join(' ')"/>
@@ -51,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed,onMounted,ref} from "vue";
+import {computed,onMounted,ref,watch} from "vue";
 import {__,call,datetimeParts,formatTime,post,requestId} from "./client";
 
 const kinds=[
@@ -62,20 +66,54 @@ const kinds=[
 ];
 const locations=ref<any[]>([]),location=ref(""),kind=ref("all"),rows=ref<any[]>([]),plan=ref<any>();
 const error=ref(""),notice=ref("");
+const category=ref(""),types=ref<{id:string;label:string}[]>([]);
 const zone=computed(()=>locations.value.find(x=>x.id===location.value)?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone);
 const start=ref(datetimeParts(new Date(),zone.value).slice(0,10)),end=ref(start.value);
 const usage=computed(()=>new Map(rows.value.map(r=>[r.resource,r])));
 function percent(value:number|null){return value==null?"—":new Intl.NumberFormat(document.documentElement.lang||undefined,
     {style:"percent",maximumFractionDigits:2}).format(value/100);}
 function opacity(resource:string){const value=usage.value.get(resource)?.planned_percent;return value==null?0:0.15+0.8*value/100;}
+let reportGeneration=0;
+watch([location,kind,start,end,category],()=>{
+    reportGeneration++;
+    rows.value=[];
+    plan.value=undefined;
+});
+watch(location,async(value,_,onCleanup)=>{
+    category.value="";
+    types.value=[];
+    if(!value)return;
+    let current=true;
+    onCleanup(()=>{current=false;});
+    try {
+        const catalog=await call("resources.search",{location:value});
+        if(current)types.value=[...new Map<string,{id:string;label:string}>(catalog.resources.map((r:any)=>
+            [r.type,{id:r.type,label:r.type_label}])).values()];
+    } catch(e) {
+        if(current)error.value=(e as Error).message;
+    }
+});
 async function refresh(){
     error.value="";notice.value="";
-    if(!location.value)return;
+    if(!location.value)return false;
+    const generation=++reportGeneration;
+    const usageReport=kind.value==="usage";
+    const opts={location:location.value,from_date:start.value,to_date:end.value};
     try{
-        const opts={location:location.value,from_date:start.value,to_date:end.value};
-        rows.value=await call(kind.value==="usage"?"reports.summary":"reports.operating",{...opts,kind:kind.value});
-        plan.value=kind.value==="usage"?await call("maps.get_published",{location:location.value}):null;
-    }catch(e){error.value=(e as Error).message;rows.value=[];}
+        const result=usageReport ? await call("reports.summary",{...opts,resource_type:category.value}) :
+            await call("reports.operating",{...opts,kind:kind.value});
+        const floor=usageReport&&result.length ? await call("maps.get_published",{location:opts.location}).catch(e=>{
+            if(e.status===403)return null;
+            throw e;
+        }) : null;
+        if(generation!==reportGeneration)return false;
+        rows.value=result;
+        plan.value=floor;
+        return true;
+    }catch(e){
+        if(generation===reportGeneration){error.value=(e as Error).message;rows.value=[];plan.value=undefined;}
+        return false;
+    }
 }
 async function equipment(action:string,item:string,condition="Return"){
     try{
@@ -92,8 +130,7 @@ async function transfer(item:string,toUser:boolean){
     } catch(e){error.value=(e as Error).message;}
 }
 async function exportReport(){
-    await refresh();
-    if(error.value||!rows.value.length)return;
+    if(!(await refresh())||!rows.value.length)return;
     const columns=kind.value==="usage"?[["label",__("Resource")],["capacity",__("Capacity in Minutes")],
         ["planned_percent",__("Planned Utilization")],["recorded_percent",__("Recorded Utilization")]]:
         [["label",__("Resource")],["starts_at",__("Start")],["ends_at",__("End")],["status",__("Status")],

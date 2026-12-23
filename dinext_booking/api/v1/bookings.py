@@ -2,9 +2,10 @@ import frappe
 from dinext_booking.i18n import _
 from frappe.utils import cint
 
-from dinext_booking import attendance, reservations
+from dinext_booking import attendance, extensions, reservations
 from dinext_booking.access import Access
-from dinext_booking.core import actor, command, fail, from_input, iso, json_value, now
+from dinext_booking.core import actor, command, iso, json_value
+from dinext_booking.integrations import projects
 from dinext_booking.reservations import version_items
 
 
@@ -18,16 +19,21 @@ def _view(user, booking, items):
         )
     version_id = booking.active_version or booking.proposed_version
     version = frappe.get_doc("DN Booking Version", version_id) if version_id else None
-    can_extend = bool(organizer and booking.active_version and not booking.proposed_version and version
-                      and version.starts_at > now() and items and
-                      all(i.status == "Confirmed" and json_value(i.policy_snapshot).get("allow_extend") for i in items))
+    pending_extension = False
+    if organizer and booking.active_version and booking.proposed_version:
+        proposal_request = frappe.db.get_value("DN Booking Version", booking.proposed_version, "request")
+        pending_extension = frappe.db.get_value("DN Booking Request", proposal_request, "operation") == "Extend"
     return {"booking": booking.name, "status": booking.status, "series": booking.series,
             "own": organizer, "has_move": bool(booking.active_version and booking.proposed_version),
-            "can_extend": can_extend,
-            "starts_at": iso(version.starts_at) if version else None, "ends_at": iso(version.ends_at) if version else None,
+            "pending_extension": pending_extension,
+            "can_extend": organizer and extensions.permitted(booking, items),
+            "starts_at": iso(version.starts_at) if version else None,
+            "ends_at": iso(extensions.effective_end(version)) if version else None,
             "timezone": version.timezone if version else None, "participant_count": version.participant_count if version else 0,
             "purpose": version.purpose if version and organizer else None,
             "event": booking.event if booking.event and frappe.has_permission("Event", "read", doc=booking.event) else None,
+            "project": booking.project if (booking.project and projects.enabled() and
+                                           projects.can_read("Project", booking.project, user)) else None,
             "items": [{"id": i.name, "resource": i.resource, "status": i.status, "mine": i.beneficiary == user,
                        "starts_at": iso(i.starts_at), "ends_at": iso(i.ends_at),
                        "location": i.booking_location,
@@ -52,7 +58,7 @@ def list_my(offset: int = 0, limit: int = 50):
     who = actor()
     limit = max(1, min(limit, 100))
     owned = frappe.get_all("DN Booking", filters={"organizer": who}, fields=[
-        "name", "organizer", "status", "series", "event", "active_version", "proposed_version",
+        "name", "organizer", "status", "series", "event", "project", "active_version", "proposed_version",
     ], order_by="modified desc", limit=limit + offset)
     seen = {b.name for b in owned}
     received = frappe.get_all("DN Booking Item", filters={"beneficiary": who}, pluck="booking",
@@ -95,22 +101,7 @@ def withdraw_move(booking: str, request_id: str):
 
 @frappe.whitelist(methods=["POST"])
 def extend(booking: str, ends_at: str, request_id: str):
-    who = actor()
-    doc, items, _ = reservations.require_booking(who, booking, mutate=True)
-    if not doc.active_version:
-        fail("BOOKING_STATE", _("Only a confirmed booking can be extended."))
-    version = frappe.get_doc("DN Booking Version", doc.active_version)
-    end = from_input(ends_at, version.timezone)
-    if end <= version.ends_at or any(not json_value(i.policy_snapshot).get("allow_extend") for i in items):
-        fail("EXTEND_DISABLED", _("This booking cannot be extended to the selected time."))
-    difference = end - version.ends_at
-    return reservations.move(booking, {
-        "starts_at": iso(version.starts_at), "ends_at": iso(end), "timezone": version.timezone,
-        "purpose": version.purpose, "project": doc.project, "participant_count": version.participant_count,
-        "items": [{"resource": i.resource, "beneficiary": i.beneficiary, "destination": i.destination,
-                   "starts_at": iso(i.starts_at), "ends_at": iso(i.ends_at + difference)}
-                  for i in items if i.status not in reservations.TERMINAL],
-    }, request_id)
+    return extensions.extend(actor(), booking, ends_at, request_id)
 
 
 @frappe.whitelist(methods=["POST"])

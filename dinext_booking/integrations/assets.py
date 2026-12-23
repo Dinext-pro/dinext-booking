@@ -1,11 +1,11 @@
 import frappe
 
 from dinext_booking.availability import ASSET_UNAVAILABLE
-from dinext_booking.core import now
+from dinext_booking.core import now, settings
 
 
 def _flag(asset, key):
-    if not asset or "dinext_booking" not in frappe.get_installed_apps():
+    if not asset or not settings().enabled:
         return
     resources = frappe.get_all("DN Resource", filters={"asset": asset, "enabled": 1}, pluck="name")
     if not resources:
@@ -27,8 +27,6 @@ def flag_conflicts(doc, method=None):
 def flag_repair(doc, method=None):
     if doc.repair_status == "Pending" and doc.has_value_changed("repair_status"):
         _flag(doc.asset, f"{doc.name}:{doc.modified}")
-
-
 
 @frappe.whitelist(methods=["GET"])
 def asset_context(asset: str):

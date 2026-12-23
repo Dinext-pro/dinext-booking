@@ -8,9 +8,10 @@ from dinext_booking.i18n import _
 
 from . import availability as av
 from .access import Access
-from .catalog import capabilities
+from .catalog import capabilities, visible_resources
 from .core import (
-    actor, change, command, fail, from_input, insert, iso, json_value, lock_many, now, row, settings, stable_json, utc,
+    Conflict, actor, change, command, fail, from_input, insert, iso, json_value, lock_many, now, row, settings,
+    stable_json, utc,
 )
 from .policies import check_window
 
@@ -92,6 +93,15 @@ def _compatible(rows):
                 item["busy_until"] = max(item["busy_until"], primary["ends_at"] + timedelta(minutes=rule.return_minutes))
 
 
+def ensure_distinct_intervals(items):
+    by_resource = defaultdict(list)
+    for item in items:
+        for other in by_resource[item["resource"]]:
+            if av.item_conflicts(item, other):
+                fail("DUPLICATE_RESOURCE", _("A resource appears more than once at the same time in this request."))
+        by_resource[item["resource"]].append(item)
+
+
 def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, replacing_bookings=()):
     if not occurrences or sum(len(x["items"]) for x in occurrences) > MAX_INTERVALS_PER_COMMAND:
         frappe.throw(_("The request exceeds the supported size."))
@@ -130,17 +140,16 @@ def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, repl
         _compatible(rows)
         all_rows.extend(rows)
         group_sets.append(groups)
-    by_resource = defaultdict(list)
-    for item in all_rows:
-        for other in by_resource[item["resource"]]:
-            if av.item_conflicts(item, other):
-                fail("DUPLICATE_RESOURCE", _("A resource appears more than once at the same time in this request."))
-        by_resource[item["resource"]].append(item)
+    ensure_distinct_intervals(all_rows)
     oc = av.Occupancy(list(resources.values()), min(x["busy_from"] for x in all_rows),
                       max(x["busy_until"] for x in all_rows), clock=clock, lock=lock)
     for item in all_rows:
-        av.conflict_check(oc, resources[item["resource"]], Access(item["beneficiary"]),
-                          item["busy_from"], item["busy_until"], ignore_versions=ignore_versions, ignore_offer=offer)
+        try:
+            av.conflict_check(oc, resources[item["resource"]], Access(item["beneficiary"]),
+                              item["busy_from"], item["busy_until"], ignore_versions=ignore_versions, ignore_offer=offer)
+        except Conflict as error:
+            error.resource = item["resource"]
+            raise
     if lock:
         av.quota_check(all_rows, ignore_versions=ignore_versions, clock=clock)
     return all_rows, group_sets
@@ -173,13 +182,17 @@ def apply(who, occurrences, *, series=None, bookings=None, offer=None):
         if b and b.proposed_version:
             fail("PENDING_MOVE", _("Cancel the pending proposal before starting another move."))
         if not b:
+            event_intent = {key: data[key] for key in ("create_event", "subject", "participants")}
+            if (data["event"] or data["create_event"]) and not settings().enable_calendar:
+                fail("CALENDAR_DISABLED", _("Calendar booking is disabled."))
             if data["event"]:
-                calendar.require_event(data["event"], who)
+                event = calendar.validate_link(data["event"], who)
                 if frappe.db.exists("DN Booking", {"event": data["event"]}):
                     fail("EVENT_LINKED", _("The event already has a booking."))
+                event_intent["original_location"] = event.location
             b = insert("DN Booking", organizer=who, status=state, event=data["event"], series=series,
                        occurrence_key=f"{series}/{iso(data['starts_at'])}" if series else None, project=data["project"],
-                       event_intent=stable_json({key: data[key] for key in ("create_event", "subject", "participants")}))
+                       event_intent=stable_json(event_intent))
         draft = insert("DN Booking Version", booking=b.name, request=r.name,
                        version_number=(frappe.db.count("DN Booking Version", {"booking": b.name}) + 1),
                        starts_at=data["starts_at"], ends_at=data["ends_at"], timezone=data["timezone"], purpose=data["purpose"],
@@ -236,7 +249,11 @@ def finish_request(request_name, outcome, *, user=None, locked=False):
     versions = request_versions(request_name, lock=True)
     allocations = [item for v in versions for item in version_items(v.name)]
     lock_many("DN Resource", [a.resource for a in allocations])
-    if outcome == "Approved":
+    if outcome == "Approved" and r.operation == "Extend":
+        from .extensions import approve
+
+        approve(r.name, versions[0], clock, user or r.organizer)
+    elif outcome == "Approved":
         for version in versions:
             booking = row("DN Booking", version.booking)
             for item in version_items(version.name, lock=True):
@@ -285,8 +302,40 @@ def require_booking(who, name, *, mutate=False, lock=False):
 def create(data, request_id):
     who = actor()
     parsed = normalized(data, who)
-    return command("create", who, request_id, parsed, lambda: apply(who, [parsed]),
-                   users={i["beneficiary"] for i in parsed["items"]})
+    try:
+        return command("create", who, request_id, parsed, lambda: apply(who, [parsed]),
+                       users={i["beneficiary"] for i in parsed["items"]})
+    except Conflict as error:
+        if len(parsed["items"]) > 1 and getattr(error, "resource", None):
+            response = frappe.local.response.get("booking_error", {}).copy()
+            messages = frappe.local.message_log[:]
+            try:
+                response["alternatives"] = bundle_alternatives(who, parsed, error.resource)
+                response["resource"] = error.resource
+            finally:
+                frappe.local.response["booking_error"] = response
+                frappe.local.message_log[:] = messages
+        raise
+
+
+def bundle_alternatives(who, data, occupied):
+    resource = frappe.get_cached_doc("DN Resource", occupied)
+    excluded = {item["resource"] for item in data["items"]}
+    candidates = [candidate for candidate in visible_resources(Access(who), resource.booking_location,
+                                                                 resource.resource_type)
+                  if candidate.booking_location == resource.booking_location and candidate.name not in excluded]
+    alternatives = []
+    for candidate in candidates[:30]:
+        items = [{**item, "resource": candidate.name} if item["resource"] == occupied else item
+                 for item in data["items"]]
+        try:
+            prepare(who, [{**data, "items": items}], lock=False)
+        except (frappe.ValidationError, frappe.PermissionError):
+            continue
+        alternatives.append({"id": candidate.name, "label": candidate.display_name})
+        if len(alternatives) >= 6:
+            break
+    return alternatives
 
 
 def move(booking, data, request_id):
@@ -341,6 +390,8 @@ def cancel_booking(who, booking, *, selected=None, keep_event=False, from_event=
         proposal = row("DN Booking Version", b.proposed_version)
         finish_request(proposal.request, "Cancelled", user=who)
         if not b.active_version:
+            if not from_event:
+                cancel_event(b, who, keep_event=keep_event)
             return {"booking": booking, "status": "Cancelled"}
     choices = [i for i in items if not selected or i.name in selected]
     if not choices or selected and len(choices) != len(set(selected)):

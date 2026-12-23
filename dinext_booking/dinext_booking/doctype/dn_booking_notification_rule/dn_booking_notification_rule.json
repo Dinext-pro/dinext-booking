@@ -10,7 +10,7 @@
       "fieldtype": "Select",
       "label": "Event",
       "reqd": 1,
-      "options": "Confirmed\nRescheduled\nCancelled\nRejected\nExpired\nReminder\nNo Show\nWaitlist Offer\nEquipment Overdue\nLocation Closed\nAccess Review"
+      "options": "Confirmed\nRescheduled\nExtended\nCancelled\nRejected\nExpired\nReminder\nNo Show\nWaitlist Offer\nEquipment Overdue\nLocation Closed\nAccess Review"
     },
     {
       "fieldname": "channel",

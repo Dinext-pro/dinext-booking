@@ -59,7 +59,7 @@ def project_feature(feature):
             "filterable": bool(feature.filterable), "options": feature.options}
 
 
-def project_resource(resource, scope=None, *, with_details=False):
+def project_resource(resource, scope=None, *, feature_specs=None, feature_values=()):
     scope = scope or Access(actor())
     category = frappe.get_cached_doc("DN Resource Type", resource.resource_type)
     result = {
@@ -70,12 +70,12 @@ def project_resource(resource, scope=None, *, with_details=False):
         "capabilities": sorted(capabilities(resource.resource_type)),
         "can_book": scope.can("Book", resource.booking_location, resource),
     }
-    if with_details:
-        specs = type_features(resource.resource_type)
-        doc = frappe.get_cached_doc("DN Resource", resource.name)
-        result["features"] = [{**project_feature(specs[f.feature]), "value": coerce_feature(specs[f.feature], f.value)}
-                              for f in doc.features if f.feature in specs]
-        result["description"] = doc.description
+    if feature_specs is not None:
+        result["features"] = [
+            {**project_feature(feature_specs[row.feature]), "value": coerce_feature(feature_specs[row.feature], row.value)}
+            for row in feature_values if row.feature in feature_specs
+        ]
+        result["description"] = resource.description
         if "Handover" in result["capabilities"]:
             result["pickup_location"] = _location_label(resource.pickup_location, scope)
     return result
@@ -97,14 +97,14 @@ def allowed_locations(scope):
         if resource.booking_location in by_scope:
             by_scope[resource.booking_location].append(resource)
     for profile in uploaded:
-        ancestors = locations(profile.name)
+        ancestors = scope.ancestors(profile.name)
         if not (
             scope.can("View", profile.name, ancestors=ancestors)
             or any(scope.can("View", profile.name, item, ancestors=ancestors) for item in by_scope[profile.name])
         ):
             continue
         result.append({"id": profile.name, "label": _(profile.location, context="Dinext Booking location"),
-                       "type": profile.location_type, "timezone": location_timezone(profile.name),
+                       "type": profile.location_type, "timezone": location_timezone(profile.name, ancestors=ancestors),
                        "has_plan": bool(profile.active_floor_plan and scope.can("View", profile.name, ancestors=ancestors))})
     return result
 
@@ -116,7 +116,7 @@ def location_tree(name):
     return frappe.get_all("DN Booking Location", filters={"location": ("in",physical),"enabled":1}, pluck="name")
 
 
-def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=None):
+def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=None, include_description=False):
     if not frappe.db.exists("DN Booking Location", location):
         scope.require("View", location)
         return []
@@ -126,14 +126,37 @@ def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=
         filters["resource_type"] = resource_type
     if capacity:
         filters["capacity"] = (">=", capacity)
-    roots = {place: locations(place) for place in places}
-    records = frappe.get_all("DN Resource", filters=filters, fields=[
+    fields = [
         "name", "resource_code", "display_name", "resource_type", "booking_location", "capacity",
         "operational_status", "asset", "pickup_location", "policy", "enabled",
-    ], order_by="display_name asc")
-    visible = [r for r in records if scope.can("View", r.booking_location, r, ancestors=roots[r.booking_location]) and
+    ]
+    if include_description:
+        fields.append("description")
+    records = frappe.get_all("DN Resource", filters=filters, fields=fields, order_by="display_name asc")
+    visible = [r for r in records if scope.can("View", r.booking_location, r) and
                frappe.get_cached_value("DN Resource Type", r.resource_type, "enabled")]
     return visible[:limit] if limit else visible
+
+
+def resource_document_read(doc, ptype=None, user=None, **kwargs):
+    scope = Access(user or frappe.session.user)
+    if ptype not in ("read", "select", "report", "export") or scope.is_config_admin:
+        return None
+    return scope.can("View", doc.booking_location, doc)
+
+
+def resource_query(user=None, **kwargs):
+    scope = Access(user or frappe.session.user)
+    if scope.is_config_admin:
+        return ""
+    records = frappe.get_all("DN Resource", fields=["name", "booking_location", "resource_type"])
+    hierarchy = {location: locations(location) for location in {record.booking_location for record in records}}
+    names = [record.name for record in records if scope.can(
+        "View", record.booking_location, record, ancestors=hierarchy[record.booking_location]
+    )]
+    resource = frappe.qb.DocType("DN Resource")
+    condition = resource.name.isin(names) if names else resource.name.isnull()
+    return condition.get_sql(quote_char="`", with_namespace=True)
 
 
 def favorites(scope, *, values=None):

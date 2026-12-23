@@ -1,5 +1,6 @@
 """Resolve typed, sparse site policies in a deterministic order."""
 
+from collections import defaultdict
 from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -60,23 +61,45 @@ def locations(location):
     return [frappe.get_cached_doc("DN Booking Location", by_location[n]) for n in nodes if n in by_location]
 
 
-def location_timezone(location):
-    return next((p.timezone for p in reversed(locations(location)) if p.timezone), get_system_timezone())
+def location_timezone(location, *, ancestors=None):
+    profiles = locations(location) if ancestors is None else ancestors
+    return next((p.timezone for p in reversed(profiles) if p.timezone), None) or get_system_timezone()
 
 
 def effective(resource, *, include_sources=False):
+    return _effective(resource, locations(resource.booking_location), _policy_bindings(), settings().default_policy,
+                      include_sources=include_sources)
+
+
+def effective_many(resources, location_scopes):
+    if not resources:
+        return {}
+    bindings = _policy_bindings()
+    site_policy = settings().default_policy
+    return {resource.name: _effective(resource, location_scopes[resource.booking_location], bindings, site_policy)
+            for resource in resources}
+
+
+def _policy_bindings():
+    indexed = defaultdict(list)
+    for binding in frappe.get_all(
+        "DN Policy Binding", filters={"enabled": 1}, fields=[
+            "policy", "company", "booking_location", "resource_type", "resource",
+        ],
+    ):
+        key = (binding.company or None, binding.booking_location or None,
+               binding.resource_type or None, binding.resource or None)
+        indexed[key].append(binding.policy)
+    return indexed
+
+
+def _effective(resource, scope, bindings, site_policy, *, include_sources=False):
     values = defaults().copy()
     sources = {key: "default" for key in values}
     values.update(hours=[], groups=[], holiday_list=None)
-    scope = locations(resource.booking_location)
     if not scope:
         frappe.throw(_("The resource has no booking location."))
     local = scope[-1]
-    bindings = frappe.get_all(
-        "DN Policy Binding", filters={"enabled": 1}, fields=[
-            "name", "policy", "company", "booking_location", "resource_type", "resource",
-        ],
-    )
 
     def apply(policy_id):
         if not policy_id:
@@ -101,12 +124,10 @@ def effective(resource, *, include_sources=False):
             sources["groups"] = doc.name
 
     def apply_scope(company=None, location=None, category=None, item=None):
-        for binding in bindings:
-            if (binding.company or None, binding.booking_location or None, binding.resource_type or None,
-                binding.resource or None) == (company, location, category, item):
-                apply(binding.policy)
+        for policy in bindings.get((company, location, category, item), ()):
+            apply(policy)
 
-    apply(settings().default_policy)
+    apply(site_policy)
     apply_scope()
     if local.company:
         apply_scope(company=local.company)
@@ -127,7 +148,7 @@ def effective(resource, *, include_sources=False):
             apply_scope(company=local.company, location=profile.name, category=resource.resource_type)
     apply_scope(item=resource.name)
     apply(resource.policy)
-    values["timezone"] = location_timezone(resource.booking_location)
+    values["timezone"] = location_timezone(resource.booking_location, ancestors=scope)
     if include_sources:
         return {"values": values, "sources": sources}
     return values
@@ -144,11 +165,12 @@ def seconds_in_day(value):
     return int(h) * 3600 + int(m) * 60 + float(s)
 
 
-def check_window(start, end, policy, *, clock=None, purpose=None, project=None, validate_metadata=True):
+def check_window(start, end, policy, *, clock=None, purpose=None, project=None, validate_metadata=True, continuing=False,
+                 holiday_cache=None):
     clock = clock or now()
     if start >= end:
         fail("INVALID_INTERVAL", _("The end must be after the start."))
-    if start < clock:
+    if start < clock and not continuing:
         fail("PAST", _("Choose a start time in the future."))
     if policy["advance_days"] and start > clock + timedelta(days=policy["advance_days"]):
         fail("HORIZON", _("The start is beyond the booking horizon."))
@@ -170,9 +192,15 @@ def check_window(start, end, policy, *, clock=None, purpose=None, project=None, 
     calendar = policy["holiday_list"]
     holidays = set()
     if calendar and not policy["allow_holidays"]:
-        holidays = set(frappe.get_all("Holiday", filters={
-            "parent": calendar, "holiday_date": ("between", [local_start.date(), last.date()]),
-        }, pluck="holiday_date"))
+        date_range = (local_start.date(), last.date())
+        key = (calendar, *date_range)
+        holidays = holiday_cache.get(key) if holiday_cache is not None else None
+        if holidays is None:
+            holidays = set(frappe.get_all("Holiday", filters={
+                "parent": calendar, "holiday_date": ("between", list(date_range)),
+            }, pluck="holiday_date"))
+            if holiday_cache is not None:
+                holiday_cache[key] = holidays
     day = local_start.date()
     while day <= last.date():
         if day in holidays:

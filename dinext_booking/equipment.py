@@ -13,12 +13,12 @@ from .reservations import log_booking, status_from_items
 
 
 def handover(name, operator, action, *, beneficiary=None, location=None, place=None, note=None):
-    booking_name = frappe.db.get_value("DN Booking Item", name, "booking")
-    if not booking_name:
+    pointer = frappe.db.get_value("DN Booking Item", name, ["booking", "resource"], as_dict=True)
+    if not pointer:
         frappe.throw(_("The selected booking position is unavailable."), frappe.PermissionError)
-    booking = row("DN Booking", booking_name)
+    booking = row("DN Booking", pointer.booking)
+    resource = row("DN Resource", pointer.resource)
     item = row("DN Booking Item", name)
-    resource = row("DN Resource", item.resource)
     scope = Access(operator)
     scope.require("Operate", resource.booking_location, resource)
     flags = capabilities(resource.resource_type)
@@ -67,6 +67,9 @@ def handover(name, operator, action, *, beneficiary=None, location=None, place=N
             return {"item": name, "status": "Returned", "custodian": None}
         if not custody or not resource.current_holder:
             fail("CUSTODY", _("This item has not been issued."))
+        from .extensions import abandon_if_pending
+
+        abandon_if_pending(booking, operator)
         if action == "Lost":
             change("DN Resource", resource.name, operational_status="Maintenance")
             status = "Overdue"

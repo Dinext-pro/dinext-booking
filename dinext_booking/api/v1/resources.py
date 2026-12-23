@@ -1,23 +1,34 @@
+from collections import defaultdict
+
 import frappe
 from dinext_booking.i18n import _
 
 from dinext_booking.access import Access
-from dinext_booking.catalog import capabilities, coerce_feature, project_feature, project_resource, type_features, visible_resources
+from dinext_booking.catalog import capabilities, project_feature, project_resource, type_features, visible_resources
 from dinext_booking.core import actor, command, insert, json_value
 
 
 @frappe.whitelist(methods=["GET"])
 def search(location: str, resource_type: str | None = None, capacity: int = 0, features=None, q: str = ""):
     scope = Access(actor())
-    rows = visible_resources(scope, location, resource_type, capacity=capacity)
+    rows = visible_resources(scope, location, resource_type, capacity=capacity, include_description=True)
     conditions = json_value(features or "{}", expected=dict)
+    specs = {category: type_features(category) for category in {row.resource_type for row in rows}}
+    feature_values = defaultdict(list)
+    feature_resources = [row.name for row in rows if specs[row.resource_type]]
+    if feature_resources:
+        for value in frappe.get_all("DN Resource Feature Value", filters={
+            "parent": ("in", feature_resources), "parenttype": "DN Resource", "parentfield": "features",
+        }, fields=["parent", "feature", "value"], order_by="idx asc"):
+            feature_values[value.parent].append(value)
     result, definitions = [], {}
     for resource in rows:
-        record = project_resource(resource, scope, with_details=True)
+        category = specs[resource.resource_type]
+        record = project_resource(resource, scope, feature_specs=category, feature_values=feature_values[resource.name])
         if q and q.casefold() not in f"{record['label']} {record['code']}".casefold():
             continue
         values = {r["id"]: r["value"] for r in record["features"]}
-        for field in type_features(resource.resource_type).values():
+        for field in category.values():
             if field.filterable:
                 definitions[field.feature] = project_feature(field)
         if all(key in values and (value in values[key] if isinstance(values[key], list) else value == values[key])

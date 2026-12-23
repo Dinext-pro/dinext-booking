@@ -7,7 +7,7 @@ from dinext_booking.i18n import _
 from frappe.utils import get_system_timezone
 
 from dinext_booking.catalog import capabilities
-from dinext_booking.core import as_local, change, fail, from_input, iso, json_value, settings, utc
+from dinext_booking.core import as_local, change, fail, from_input, iso, json_value, settings
 
 FLAG = "dinext_booking_event_sync"
 
@@ -27,6 +27,14 @@ def require_event(name, user, permission="write"):
         frappe.throw(_("The requested calendar event is unavailable."), frappe.PermissionError)
 
 
+def validate_link(name, user):
+    require_event(name, user)
+    event = frappe.get_doc("Event", name)
+    if event.status != "Open" or event.repeat_this_event or event.all_day:
+        fail("CALENDAR_MOVE", _("Use the booking to change this calendar event."))
+    return event
+
+
 def event_position(version):
     from dinext_booking.reservations import version_items
     return [frappe.get_cached_doc("DN Resource", item.resource) for item in version_items(version)
@@ -35,25 +43,23 @@ def event_position(version):
 
 
 def sync_from_booking(booking, version, user):
-    if frappe.flags.get(FLAG):
+    from dinext_booking.extensions import effective_end
+
+    if frappe.flags.get(FLAG) or not settings().enable_calendar:
         return
     b = frappe.get_doc("DN Booking", booking)
     intent = json_value(b.event_intent or "{}", expected=dict)
     if not (b.event or intent.get("create_event")):
         return
-    if not settings().enable_calendar:
-        fail("CALENDAR_DISABLED", _("Calendar booking is disabled."))
     rooms = event_position(version)
     if not rooms:
         fail("CALENDAR_RESOURCE", _("Select a resource configured for calendar events."))
     times = frappe.get_doc("DN Booking Version", version)
-    start, end = (
-        as_local(times.get(k), get_system_timezone()).replace(tzinfo=None)
-        for k in ("starts_at", "ends_at")
-    )
+    zone = get_system_timezone()
+    start = as_local(times.starts_at, zone).replace(tzinfo=None)
+    end = as_local(effective_end(times), zone).replace(tzinfo=None)
     if b.event:
-        require_event(b.event, user)
-        event = frappe.get_doc("Event", b.event)
+        event = validate_link(b.event, user)
     else:
         if not frappe.has_permission("Event", "create", user=user):
             frappe.throw(_("You do not have permission to create a calendar event."), frappe.PermissionError)
@@ -85,11 +91,16 @@ def reconcile_cancelled_items(booking, current_version, user):
 def cancel_event(booking, user, *, keep_event=False):
     if not booking.event:
         return
-    require_event(booking.event, user)
+    if not keep_event and not settings().enable_calendar:
+        return
+    frappe.has_permission("Event", "write", doc=booking.event, user=user, throw=True)
     event = frappe.get_doc("Event", booking.event)
     if keep_event:
-        event.location = None
-        change("DN Booking", booking.name, event=None)
+        if booking.active_version:
+            event.location = json_value(booking.event_intent or "{}", expected=dict).get("original_location")
+        change("DN Booking", booking.name, event=None, event_intent=None)
+        if not booking.active_version:
+            return
     else:
         event.status = "Cancelled"
     with suppress_event_hooks():
@@ -102,6 +113,9 @@ def update_event(doc, method=None):
     booking = frappe.db.get_value("DN Booking", {"event": doc.name}, "name")
     if not booking:
         return
+    config = settings()
+    if not config.enabled or not config.enable_calendar:
+        return
     before = doc.get_doc_before_save()
     if not before:
         return
@@ -111,14 +125,19 @@ def update_event(doc, method=None):
         with suppress_event_hooks():
             cancel_booking(actor(), booking, from_event=True)
         return
-    changed = any(doc.get(key) != before.get(key) for key in ("starts_on", "ends_on", "repeat_this_event", "all_day"))
+    if doc.has_value_changed("location") or before.status == "Cancelled" and doc.status != before.status:
+        fail("CALENDAR_MOVE", _("Use the booking to change this calendar event."))
+    changed = any(doc.has_value_changed(key) for key in ("starts_on", "ends_on", "repeat_this_event", "all_day"))
     if not changed:
         return
     user = actor()
     b, items, _ = require_booking(user, booking, mutate=True, lock=True)
-    if not b.active_version or not doc.ends_on or doc.repeat_this_event or doc.all_day:
+    if not b.active_version or doc.status != "Open" or not doc.ends_on or doc.repeat_this_event or doc.all_day:
         fail("CALENDAR_MOVE", _("Use the booking to change this calendar event."))
+    from dinext_booking.extensions import effective_end
+
     previous = frappe.get_doc("DN Booking Version", b.active_version)
+    previous_end = effective_end(previous)
     zone = get_system_timezone()
     start, end = [from_input(doc.get(field), zone) for field in ("starts_on", "ends_on")]
     lock_many("User", {b.organizer, *(i.beneficiary for i in items)})
@@ -127,7 +146,7 @@ def update_event(doc, method=None):
         "purpose": previous.purpose, "project": b.project, "participant_count": previous.participant_count,
         "items": [{"resource": i.resource, "beneficiary": i.beneficiary, "destination": i.destination,
                    "starts_at": iso(start + (i.starts_at - previous.starts_at)),
-                   "ends_at": iso(end + (i.ends_at - previous.ends_at))}
+                   "ends_at": iso(end + (i.ends_at - previous_end))}
                   for i in items if i.status == "Confirmed"],
     }, b.organizer)
     with suppress_event_hooks():

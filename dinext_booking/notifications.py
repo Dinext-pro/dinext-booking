@@ -12,6 +12,7 @@ from .core import change, digest, insert, json_value, now, row, settings, stable
 EVENT_TEXT = {
     "Confirmed": "Your booking was confirmed.",
     "Rescheduled": "Your booking was moved.",
+    "Extended": "Your booking was extended.",
     "Cancelled": "Your booking was cancelled.",
     "Rejected": "Your booking request was rejected.",
     "Expired": "Your booking hold expired.",
@@ -44,7 +45,7 @@ def channels(event, user):
     rules = frappe.get_all("DN Booking Notification Rule", filters={"event": event, "enabled": 1},
                            fields=["channel", "email_template"])
     if rules:
-        return [(r.channel, r.email_template) for r in rules]
+        return [(r.channel, r.email_template) for r in rules if r.channel != "Raven" or settings().enable_raven]
     return [("Desk", None)] if account.user_type == "System User" else []
 
 
@@ -92,18 +93,23 @@ def _send(delivery):
         frappe.sendmail(recipients=[user], subject=title, message=text, delayed=True,
                         reference_doctype="DN Booking Outbox", reference_name=delivery.name)
     elif delivery.channel == "Raven":
-        bot = settings().raven_bot
-        if settings().enable_raven and "raven" in frappe.get_installed_apps() and bot:
-            frappe.get_doc("Raven Bot", bot).send_direct_message(user, text=escape_html(text))
+        config = settings()
+        if not config.raven_bot or "raven" not in frappe.get_installed_apps():
+            raise RuntimeError("Raven Bot delivery is unavailable")
+        frappe.get_doc("Raven Bot", config.raven_bot).send_direct_message(user, text=escape_html(text))
 
 
 def drain():
     config = settings()
     if not config.enabled:
         return
-    pending = frappe.get_all("DN Booking Outbox", filters={
+    filters = {
         "status": "Pending", "next_attempt_at": ("<=", now()),
-    }, pluck="name", order_by="next_attempt_at asc", limit=config.scheduler_batch)
+    }
+    if not config.enable_raven:
+        filters["channel"] = ("!=", "Raven")
+    pending = frappe.get_all("DN Booking Outbox", filters=filters, pluck="name",
+                             order_by="next_attempt_at asc", limit=config.scheduler_batch)
     for name in pending:
         _deliver(name)
 
@@ -111,6 +117,8 @@ def drain():
 def _deliver(name):
     delivery = row("DN Booking Outbox", name)
     if delivery.status != "Pending" or delivery.next_attempt_at > now():
+        return
+    if delivery.channel == "Raven" and not settings().enable_raven:
         return
     point = "dn_delivery"
     frappe.db.savepoint(point)

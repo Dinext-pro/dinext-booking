@@ -13,6 +13,13 @@
       "reqd": 1
     },
     {
+      "fieldname": "extends_item",
+      "fieldtype": "Link",
+      "label": "Extends Booking Position",
+      "options": "DN Booking Item",
+      "read_only": 1
+    },
+    {
       "fieldname": "booking",
       "fieldtype": "Link",
       "label": "Booking",
@@ -101,6 +108,7 @@
   ],
   "field_order": [
     "version",
+    "extends_item",
     "booking",
     "request",
     "resource",

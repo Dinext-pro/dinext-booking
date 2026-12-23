@@ -35,6 +35,12 @@
       "label": "Ends At"
     },
     {
+      "fieldname": "effective_ends_at",
+      "fieldtype": "Datetime",
+      "label": "Effective End",
+      "read_only": 1
+    },
+    {
       "fieldname": "timezone",
       "fieldtype": "Data",
       "label": "Timezone"
@@ -56,6 +62,7 @@
     "version_number",
     "starts_at",
     "ends_at",
+    "effective_ends_at",
     "timezone",
     "purpose",
     "participant_count"

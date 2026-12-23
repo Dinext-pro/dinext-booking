@@ -40,17 +40,16 @@ export async function call(method: string, args: RequestData = {}, verb: "GET" |
     const response = await fetch(url, {method: verb, credentials: "same-origin", headers, body});
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.exc) {
-        let hint = "";
+        let hint = data.booking_error?.message || "";
         try {
-            hint = JSON.parse(JSON.parse(data._server_messages || "[]")[0] || "{}").message ?? "";
-            const text = new DOMParser().parseFromString(hint, "text/html").body.textContent;
-            hint = text || "";
+            const nativeMessage = JSON.parse(JSON.parse(data._server_messages || "[]")[0] || "{}").message ?? "";
+            hint ||= new DOMParser().parseFromString(nativeMessage, "text/html").body.textContent || "";
         } catch { /* framework responses without a user message */ }
         if (response.status >= 500 && !data.booking_error) hint = "";
         const error = new Error(hint || __(
             response.status === 403 ? "You do not have access to this operation or location." : "The booking request could not be completed."
         ));
-        Object.assign(error, {code: data.booking_error?.code, status: response.status});
+        Object.assign(error, {code: data.booking_error?.code, detail: data.booking_error, status: response.status});
         throw error;
     }
     return data.message;

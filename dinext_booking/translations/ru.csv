@@ -332,6 +332,10 @@ max_minutes,Максимальная длительность в минутах
 max_minutes_day,Лимит минут в день
 max_minutes_week,Лимит минут в неделю
 Meeting Notes,Протокол встречи,Dinext Booking
+Meeting notes and documents,Протоколы и документы,Dinext Booking
+Link meeting notes,Связать протокол встречи,Dinext Booking
+No linked meeting notes or documents.,Связанных протоколов и документов пока нет.,Dinext Booking
+Link,Связать,Dinext Booking
 Meeting Room,Переговорная
 Min Items,Минимальное количество
 min_minutes,Минимальная длительность в минутах
@@ -724,6 +728,15 @@ All future occurrences,Все будущие повторы
 Extend booking,Продлить бронь
 New end time,Новое время окончания
 The booking was extended.,Бронь продлена.
+Effective End,Действующее время окончания
+Extend,Продление
+Extended,Продлена
+Extends Booking Position,Продлеваемая позиция брони
+The booking changed. Refresh it before extending.,Бронь изменилась. Обновите её перед продлением.
+Your booking was extended.,Ваша бронь продлена.
+Withdraw pending extension,Отозвать заявку на продление
+The extension is waiting for approval.,Продление ожидает согласования.
+The pending extension was withdrawn.,Заявка на продление отозвана.
 Find an available resource or open your bookings.,Найдите свободный ресурс или откройте свои брони.
 Review usage and operate resource reservations.,Проверьте загрузку и управляйте бронированиями.
 The resource is being updated. Try again.,Ресурс обновляется. Повторите попытку.
@@ -739,3 +752,4 @@ Download CSV,Скачать CSV
 Return damaged,Вернуть с повреждением
 Recipient user ID,Учётная запись получателя
 Destination location ID,Код локации назначения
+Replace the unavailable resource,Заменить недоступный ресурс

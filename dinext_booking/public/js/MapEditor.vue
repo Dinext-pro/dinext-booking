@@ -56,16 +56,16 @@
       <aside class="dn-editor-inspector">
         <template v-if="selected">
           <h2>{{ __("Selected object") }}</h2>
-          <label>{{ __("Label") }}<input v-model="selected.label" :disabled="readonly" @change="render" data-cy="shape-label"></label>
-          <label>{{ __("Resource") }}<select v-model="selected.resource" :disabled="readonly" @change="render" data-cy="shape-resource">
-            <option :value="null">{{ __("None") }}</option><option v-for="r in resources" :value="r.id" :key="r.id">{{ r.label }}</option>
+          <label>{{ __("Label") }}<input :value="selected.label" :disabled="readonly" @change="editSelection('label', $event)" data-cy="shape-label"></label>
+          <label>{{ __("Resource") }}<select :value="selected.resource || ''" :disabled="readonly" @change="editSelection('resource', $event)" data-cy="shape-resource">
+            <option value="">{{ __("None") }}</option><option v-for="r in resources" :value="r.id" :key="r.id">{{ r.label }}</option>
           </select></label>
-          <label>{{ __("Layer") }}<select v-model="selected.layer_key" :disabled="readonly" @change="render">
-            <option :value="null">{{ __("Default layer") }}</option><option v-for="l in layers" :value="l.id" :key="l.id">{{ l.label }}</option>
+          <label>{{ __("Layer") }}<select :value="selected.layer_key || ''" :disabled="readonly" @change="editSelection('layer_key', $event)">
+            <option value="">{{ __("Default layer") }}</option><option v-for="l in layers" :value="l.id" :key="l.id">{{ l.label }}</option>
           </select></label>
           <div v-if="selected.shape!=='polygon'" class="dn-position">
             <label v-for="field in geometryFields" :key="field.id">{{ field.label }}
-              <input type="number" step="any" v-model.number="selected[field.id]" :disabled="readonly" @change="render">
+              <input type="number" step="any" :value="selected[field.id]" :disabled="readonly" @change="editSelection(field.id, $event)">
             </label>
           </div>
           <button type="button" v-if="!readonly" @click="duplicate">{{ __("Duplicate object") }}</button>
@@ -179,6 +179,16 @@ function historyStep(forward:boolean){
     const from=forward?redo:undo,to=forward?undo:redo;
     const data=from.value.pop();if(!data)return;
     to.value.push(clone(objects.value));objects.value=data;render();
+}
+function editSelection(field:string,event:Event){
+    if(!selected.value)return;
+    const control=event.target as HTMLInputElement|HTMLSelectElement;
+    const value=control instanceof HTMLSelectElement ? control.value || null :
+        control.type==="number" ? control.valueAsNumber : control.value;
+    if(Number.isNaN(value))return;
+    remember();
+    Object.assign(selected.value,{[field]:value});
+    render();
 }
 function addLayer(){
     const label=window.prompt(__("Layer name"));if(!label)return;

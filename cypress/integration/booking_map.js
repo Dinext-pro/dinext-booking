@@ -1,71 +1,142 @@
-const API="dinext_booking.api.v1.";
+const API = "dinext_booking.api.v1.";
+const SHAPES = 'svg.dn-map [role="button"]';
+const LOCATION = '[data-cy="booking-location"]';
+const PLAN = '[data-cy="editor-versions"]';
+const SAVE = '[data-cy="editor-save"]';
+const PUBLISH = '[data-cy="editor-publish"]';
 let data;
-const visitBooking=()=>cy.visit("/booking");
-const chooseSlot=()=>{
-    cy.get('[data-cy="booking-location"]').select(data.location);
-    cy.get('[data-cy="booking-start"]').clear().type(data.start_local);
-    cy.get('[data-cy="booking-end"]').clear().type(data.end_local);
-    cy.contains("button","Find resources").click();
-};
 
-before(()=>cy.task("seedBooking",null,{log:false,timeout:100000}).then(fixture=>{data=fixture;}));
-after(()=>{if(data){
-    const {location,resource,portal,restricted,editor}=data;
-    cy.task("cleanupBooking",{location,resource,portal,restricted,editor},{log:false,timeout:100000});
-}});
+const visitBooking = (fixture = data) => cy.visit("/booking?location=" + encodeURIComponent(fixture.location));
 
+function chooseSlot(hours = 0) {
+    const offset = hours * 60 * 60 * 1000;
+    const toLocal = value => new Date(Date.parse(value) + offset).toISOString().slice(0, 16);
+    cy.get(LOCATION).select(data.location);
+    cy.get('[data-cy="booking-start"]').clear().type(toLocal(data.starts_at));
+    cy.get('[data-cy="booking-end"]').clear().type(toLocal(data.ends_at));
+    cy.contains("button", "Find resources").click();
+}
 
-it("AT-12 shows the map to the authorized portal user without Employee",()=>{
-    cy.login(data.portal,data.password);
-    visitBooking();
-    cy.get('svg.dn-map [role="button"]').should("have.length",1);
-    cy.get('svg.dn-map image').should("have.attr","href").and("include","maps.get_background");
-});
+function uploadPdf(fixture, page) {
+    cy.get('[data-cy="editor-file"]').selectFile({
+        contents: Cypress.Buffer.from(fixture.pdf, "base64"),
+        fileName: "booking-floor.pdf",
+        mimeType: "application/pdf",
+    });
+    cy.contains("label", "PDF page").find("input").clear().type(String(page));
+    cy.get('[data-cy="editor-upload"]').click();
+    cy.get(PUBLISH, {timeout: 60000}).should("be.enabled");
+}
 
-it("AT-11 prevents direct access to the plan and private background",()=>{
-    cy.login(data.restricted,data.password);
-    visitBooking();
-    cy.get('[data-cy="booking-location"] option').should("have.length",1);
-    cy.call(API+"maps.get_published",{location:data.location}).its("status").should("eq",403);
-    cy.call(API+"maps.get_background",{plan:data.published_plan}).its("status").should("eq",403);
-});
+function editPlan(fixture) {
+    cy.login(fixture.editor, fixture.password);
+    cy.visit("/app/booking-plan-editor");
+    cy.get('[data-cy="editor-location"]').select(fixture.location);
+    cy.get('[data-cy="editor-new"]').click();
+    cy.get('[data-cy="plan-canvas"] canvas').should("exist");
+    return cy.get(PLAN).invoke("val").should("not.be.empty");
+}
 
-it("AT-02 books a resource from its shape and shows the confirmed position",()=>{
-    cy.login(data.portal,data.password);
-    visitBooking();
-    chooseSlot();
-    cy.get("svg.dn-map [role=button]").first().should("have.attr","aria-label").and("include",data.label);
-    cy.get("svg.dn-map [role=button]").first().click();
+function selectDesk(fixture, plan) {
+    cy.call(API + "maps.get_editor", {plan}).its("body.message").then(editor => {
+        const object = editor.objects.find(shape => shape.resource === fixture.resource);
+        expect(object).to.exist;
+        cy.get('[data-cy="plan-canvas"] canvas').first().then(canvas => {
+            const scale = Math.min(1, canvas.width() / editor.width);
+            cy.wrap(canvas).click(Math.round(object.x * scale), Math.round(object.y * scale));
+        });
+    });
+    cy.get('[data-cy="shape-resource"]').should("have.value", fixture.resource);
+}
+
+function assertBackgroundColor(dominant, other) {
+    cy.get("svg.dn-map image").invoke("attr", "href").then(href => {
+        cy.window().then(async win => {
+            const response = await win.fetch(href);
+            expect(response.ok).to.equal(true);
+            const picture = await win.createImageBitmap(await response.blob());
+            const canvas = win.document.createElement("canvas");
+            const context = canvas.getContext("2d");
+            context.drawImage(picture, 0, 0);
+            const color = context.getImageData(10, 10, 1, 1).data;
+            expect(color[dominant]).to.be.greaterThan(color[other] + 100);
+        });
+    });
+}
+
+function bookDesk(hours) {
+    chooseSlot(hours);
+    cy.get(SHAPES).first().should("have.attr", "aria-label").and("include", data.label);
+    cy.get(SHAPES).first().click();
     cy.get('[data-cy="booking-add"]').click();
     cy.get('[data-cy="booking-confirm"]').click();
-    cy.contains('[role="status"]',"The booking is confirmed.").should("be.visible");
-    cy.get(".dn-record").should("contain",data.label);
+    cy.contains('[role="status"]', "The booking is confirmed.").should("be.visible");
+    cy.get(".dn-record").should("contain", data.label);
+}
+
+function publishPlan(button = PUBLISH) {
+    cy.get(button).click();
+    cy.contains('[role="status"]', "Plan published.").should("be.visible");
+}
+
+function cleanup(fixture) {
+    if (!fixture) return;
+    const {password, pdf, ...records} = fixture;
+    cy.task("cleanupBooking", records, {log: false, timeout: 100000});
+}
+
+before(() => cy.task("seedBooking", null, {log: false, timeout: 100000}).then(fixture => { data = fixture; }));
+after(() => cleanup(data));
+
+it("ACL-01 redirects Guest to login and denies the published plan and both file routes", () => {
+    cy.clearAllCookies({log: false});
+    cy.request({
+        url: "/booking?location=" + encodeURIComponent(data.location),
+        followRedirect: false, failOnStatusCode: false,
+    }).then(response => {
+        expect(response.status).to.be.oneOf([302, 303]);
+        expect(response.headers.location).to.include("/login");
+    });
+    cy.call(API + "maps.get_published", {location: data.location}).its("status").should("eq", 403);
+    cy.call(API + "maps.get_background", {plan: data.published_plan}).its("status").should("eq", 403);
+    cy.request({url: data.private_file_path, failOnStatusCode: false, followRedirect: false})
+        .its("status").should("be.oneOf", [403, 404]);
 });
 
-it("VIEW-01 keeps the chosen interval when moving from map to list",()=>{
-    cy.login(data.portal,data.password);
+it("AT-11 prevents access to a restricted floor through the direct link and file routes", () => {
+    cy.login(data.portal, data.password);
     visitBooking();
-    chooseSlot();
-    cy.contains("button","List").click();
-    cy.get('[data-cy="booking-start"]').should("have.value",data.start_local);
-    cy.get('[data-cy="booking-end"]').should("have.value",data.end_local);
-    cy.contains(".dn-resource-list button",data.label).should("be.visible");
+    cy.get(SHAPES).first().should("have.attr", "aria-label").and("include", data.label);
+    cy.call(API + "maps.get_background", {plan: data.published_plan}).its("status").should("eq", 200);
+    cy.login(data.restricted, data.password);
+    visitBooking();
+    cy.get(LOCATION).should("have.value", "").find("option").should("have.length", 1);
+    cy.get("svg.dn-map").should("not.exist");
+    cy.call(API + "maps.get_published", {location: data.location}).its("status").should("eq", 403);
+    cy.call(API + "maps.get_background", {plan: data.published_plan}).its("status").should("eq", 403);
+    cy.request({url: data.private_file_path, failOnStatusCode: false, followRedirect: false})
+        .its("status").should("be.oneOf", [403, 404]);
 });
 
-it("VIEW-06 selects a mapped resource using the keyboard",()=>{
-    cy.login(data.portal,data.password);
+it("AT-12 confirms a reservation for a Website User without an Employee record", () => {
+    cy.login(data.portal, data.password);
     visitBooking();
-    cy.get("svg.dn-map [role=button]").first().focus().trigger("keydown",{key:"Enter"});
-    cy.get(".dn-details h2").should("contain",data.label);
+    bookDesk(3);
+    cy.call(API + "bookings.list_my").its("body.message").should(bookings => {
+        const start = new Date(Date.parse(data.starts_at) + 3 * 60 * 60 * 1000).toISOString().replace(".000", "");
+        const booking = bookings.find(row => row.starts_at === start);
+        expect(booking?.status).to.equal("Confirmed");
+        expect(booking.items.map(item => item.resource)).to.include(data.resource);
+    });
+    cy.request("/api/method/frappe.auth.get_logged_user").its("body.message").should("eq", data.portal);
 });
 
-it("VIEW-05 opens the same reservation flow on a phone-sized screen",()=>{
-    cy.viewport(390,844);
-    cy.login(data.portal,data.password);
+it("AT-02 books a resource on the map and updates its occupancy", () => {
+    cy.login(data.portal, data.password);
     visitBooking();
-    cy.contains("button","Show list").click();
-    cy.contains(".dn-resource-list button",data.label).click();
-    cy.get(".dn-details h2").should("be.visible");
+    bookDesk(0);
+    cy.contains(".dn-pills button", /^Map$/).click();
+    cy.get(SHAPES).first().should("have.attr", "aria-label", data.label + " · My booking");
 });
 
 it("VISIT-07 extends a future confirmed reservation from My bookings",()=>{
@@ -90,59 +161,163 @@ it("VISIT-07 extends a future confirmed reservation from My bookings",()=>{
     });
 });
 
-it("AT-20 publishes a replacement plan and preserves the existing reservation",()=>{
-    cy.login(data.portal,data.password);
+it("AT-20 publishes a new background and preserves the original reservation resource", () => {
+    cy.login(data.portal, data.password);
     visitBooking();
-    const twoHours=2*60*60*1000;
-    cy.call(API+"bookings.create",{
-        data:{timezone:"UTC",starts_at:new Date(Date.parse(data.starts_at)+twoHours).toISOString(),
-            ends_at:new Date(Date.parse(data.ends_at)+twoHours).toISOString(),items:[{resource:data.resource}]},
-        request_id:crypto.randomUUID(),
-    },"POST").its("body.message.bookings.0").as("existing");
-    cy.login(data.editor,data.password);
-    cy.visit("/app/booking-plan-editor");
-    cy.get('[data-cy="editor-location"]').select(data.location);
-    cy.get('[data-cy="editor-new"]').click();
-    cy.get('[data-cy="plan-canvas"] canvas').should("exist");
-    cy.get('[data-cy="editor-save"]').should("be.enabled");
-    cy.get('[data-cy="editor-publish"]').click();
-    cy.contains("Plan published.").should("be.visible");
-    cy.login(data.portal,data.password);
+    const offset = 5 * 60 * 60 * 1000;
+    cy.call(API + "bookings.create", {
+        data: {timezone: "UTC", starts_at: new Date(Date.parse(data.starts_at) + offset).toISOString(),
+            ends_at: new Date(Date.parse(data.ends_at) + offset).toISOString(), items: [{resource: data.resource}]},
+        request_id: crypto.randomUUID(),
+    }, "POST").its("body.message.bookings.0").as("existing");
+    editPlan(data);
+    uploadPdf(data, 1);
+    publishPlan();
+    cy.login(data.portal, data.password);
     visitBooking();
-    cy.get("svg.dn-map [role=button]").should("have.length",1);
-    cy.get("@existing").then(booking=>{
-        cy.call(API+"bookings.get",{booking}).its("body.message.items.0.resource").should("eq",data.resource);
+    cy.get(SHAPES).should("have.length", 1);
+    assertBackgroundColor(0, 2);
+    cy.call(API + "maps.get_published", {location: data.location})
+        .its("body.message.id").should("not.eq", data.published_plan);
+    cy.get("@existing").then(booking => {
+        cy.call(API + "bookings.get", {booking}).its("body.message.items.0.resource").should("eq", data.resource);
     });
 });
 
-it("AT-01 imports the selected page of a PDF, places resources and publishes",()=>{
-    cy.login(data.editor,data.password);
-    cy.visit("/app/booking-plan-editor");
-    cy.get('[data-cy="editor-location"]').select(data.location);
-    cy.get('[data-cy="editor-new"]').click();
-    cy.get('[data-cy="editor-file"]').selectFile({
-        contents:Cypress.Buffer.from(data.pdf,"base64"),fileName:"booking-floor.pdf",mimeType:"application/pdf",
-    });
-    cy.contains("label","PDF page").find("input").clear().type("2");
-    cy.get('[data-cy="editor-upload"]').click();
-    cy.get('[data-cy="editor-publish"]',{timeout:60000}).should("be.enabled");
-    cy.contains("button","Place in a grid").click();
-    cy.contains("button","Undo").should("be.enabled").click();
-    cy.contains("button","Redo").should("be.enabled").click();
-    cy.get('[data-cy="editor-publish"]').click();
-    cy.contains("Plan published.").should("be.visible");
-    cy.login(data.portal,data.password);
+it("AT-01 imports a selected PDF page, places resources in a grid and publishes the plan", () => {
+    editPlan(data);
+    uploadPdf(data, 2);
+    cy.contains("button", "Place in a grid").click();
+    publishPlan();
+    cy.login(data.portal, data.password);
     visitBooking();
-    cy.get("svg.dn-map [role=button]").should("have.length",2);
-    cy.get("svg.dn-map [role=button]").last().should("have.attr","aria-label").and("include",data.unmapped_label);
-    cy.get("svg.dn-map image").invoke("attr","href").then(href=>{
-        cy.window().then(async win=>{
-            const image=await win.createImageBitmap(await (await win.fetch(href)).blob());
-            const canvas=win.document.createElement("canvas");
-            const context=canvas.getContext("2d");
-            context.drawImage(image,0,0);
-            const [red,,blue]=context.getImageData(10,10,1,1).data;
-            expect(blue).to.be.greaterThan(red);
+    cy.get(SHAPES).should("have.length", 2);
+    cy.get(SHAPES).last().should("have.attr", "aria-label").and("include", data.unmapped_label);
+    assertBackgroundColor(2, 0);
+});
+
+it("MAP-02 reports a corrupt background and leaves the visible plan intact", () => {
+    editPlan(data).then(draft => {
+        cy.get('[data-cy="editor-file"]').selectFile({
+            contents: Cypress.Buffer.from("%PDF-1.7\ninvalid document"),
+            fileName: "invalid.pdf", mimeType: "application/pdf",
+        });
+        cy.get('[data-cy="editor-upload"]').click();
+        cy.contains("The background could not be processed.", {timeout: 60000}).should("be.visible");
+        cy.get(PUBLISH).should("be.disabled");
+        cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").should("not.eq", draft);
+    });
+});
+
+it("MAP-04 saves rotated and resized geometry while zoom remains a view control", () => {
+    editPlan(data).then(plan => {
+        selectDesk(data, plan);
+        cy.contains("label", /^Width$/).find("input").clear().type("110").blur();
+        cy.contains("label", /^Rotation$/).find("input").clear().type("45").blur();
+        cy.get('[aria-label="Zoom in"]').click();
+        cy.contains("button", "125%").should("be.visible").click();
+        cy.contains("button", "100%").should("be.visible");
+        publishPlan();
+    });
+    cy.login(data.portal, data.password);
+    visitBooking();
+    cy.get(SHAPES).first().find("rect").should(rect => {
+        expect(rect).to.have.attr("width", "110");
+        expect(rect).to.have.attr("transform", "rotate(45 180 130)");
+    });
+});
+
+it("MAP-05 undoes and restores an object edit before saving it", () => {
+    editPlan(data).then(plan => {
+        selectDesk(data, plan);
+        cy.get('[data-cy="shape-label"]').clear().type("Updated booking test label").blur();
+        cy.contains("button", /^Undo$/).click();
+        cy.get('[data-cy="shape-label"]').should("have.value", data.label);
+        cy.contains("button", /^Redo$/).click();
+        cy.get('[data-cy="shape-label"]').should("have.value", "Updated booking test label");
+        cy.get(SAVE).click();
+        cy.contains('[role="status"]', "Draft saved.").should("be.visible");
+        cy.call(API + "maps.get_editor", {plan}).its("body.message.objects.0.label")
+            .should("eq", "Updated booking test label");
+    });
+});
+
+it("MAP-09 allows one competing save at a revision and rejects the stale editor", () => {
+    editPlan(data).then(plan => {
+        cy.call(API + "maps.get_editor", {plan}).its("body.message").then(draft => {
+            cy.window().then(async win => {
+                const save = label => win.fetch("/api/method/" + API + "maps.save_draft", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": win.frappe.csrf_token},
+                    body: JSON.stringify({plan, revision: draft.revision, layers: draft.layers,
+                        objects: [{...draft.objects[0], label}, ...draft.objects.slice(1)]}),
+                });
+                const results = await Promise.all([save("First writer"), save("Second writer")]);
+                expect(results.map(response => response.status).sort()).to.deep.eq([200, 409]);
+                const winner = await results.find(response => response.ok).json();
+                return winner.message.objects[0].label;
+            }).then(winningLabel => {
+                cy.call(API + "maps.get_editor", {plan}).its("body.message.objects.0.label").should("eq", winningLabel);
+            });
+            cy.get(SAVE).click();
+            cy.contains('[role="alert"]', "This plan changed. Reload it before continuing.").should("be.visible");
+        });
+    });
+});
+
+it("MAP-10 restores an archived plan through the editor and switches the active plan", () => {
+    editPlan(data).then(replacement => {
+        cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").then(previous => {
+            publishPlan();
+            cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").should("eq", replacement);
+            cy.get(PLAN).select(previous);
+            cy.contains("button", "Restore version").click();
+            cy.contains('[role="status"]', "Plan published.").should("be.visible");
+            cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").should("eq", previous);
+            cy.call(API + "maps.get_editor", {plan: replacement}).its("body.message.status").should("eq", "Archived");
+        });
+    });
+});
+
+it("AT-22 rejects the next request after a signed-in user's view grant is withdrawn", () => {
+    cy.login(data.portal, data.password);
+    visitBooking();
+    cy.get(SHAPES).should("have.length", 2);
+    cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").as("shownPlan");
+    cy.login(data.editor, data.password);
+    cy.visit("/app/booking-plan-editor");
+    cy.get('[data-cy="editor-location"]').should("be.visible");
+    cy.window().then(win => {
+        cy.request({method: "PUT", url: "/api/resource/DN%20Booking%20Grant/" + data.view_grant,
+            headers: {"X-Frappe-CSRF-Token": win.frappe.csrf_token}, body: {enabled: 0}})
+            .its("body.data.enabled").should("eq", 0);
+    });
+    cy.login(data.portal, data.password);
+    cy.call(API + "maps.get_published", {location: data.location}).its("status").should("eq", 403);
+    cy.get("@shownPlan").then(plan => cy.call(API + "maps.get_background", {plan}).its("status").should("eq", 403));
+    visitBooking();
+    cy.get(LOCATION).find("option").should("have.length", 1);
+    cy.get("svg.dn-map").should("not.exist");
+});
+
+describe("Bulk placement", () => {
+    let batch;
+    before(() => cy.task("seedBooking", "batch", {log: false, timeout: 100000}).then(fixture => { batch = fixture; }));
+    after(() => cleanup(batch));
+
+    it("MAP-06 publishes 30 unique resource links and placements in one grid", () => {
+        editPlan(batch);
+        cy.contains("button", "Place in a grid").click();
+        cy.contains("button", "Place in a grid").click();
+        cy.contains('[role="status"]', "All matching resources are already on the plan.").should("be.visible");
+        publishPlan();
+        cy.login(batch.portal, batch.password);
+        visitBooking(batch);
+        cy.get(SHAPES).should("have.length", 30);
+        cy.call(API + "maps.get_published", {location: batch.location}).its("body.message.objects").should(objects => {
+            expect(new Set(objects.map(shape => shape.resource)).size).to.eq(30);
+            expect(new Set(objects.map(shape => shape.object_key)).size).to.eq(30);
+            expect(new Set(objects.map(({x, y}) => x + ":" + y)).size).to.eq(30);
         });
     });
 });

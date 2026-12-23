@@ -8,21 +8,24 @@ from dinext_booking import availability as av
 from dinext_booking.access import Access
 from dinext_booking.catalog import capabilities, project_resource, visible_resources
 from dinext_booking.core import actor, fail, from_input, iso, json_value
-from dinext_booking.policies import check_window, effective, location_timezone
+from dinext_booking.policies import check_window, effective_many, location_timezone
 
 
 @frappe.whitelist(methods=["GET"])
 def get(location: str, starts_at: str, ends_at: str, resource_type: str | None = None):
     scope = Access(actor())
-    zone = location_timezone(location)
+    zone = location_timezone(location, ancestors=scope.ancestors(location))
     start, end = from_input(starts_at, zone), from_input(ends_at, zone)
     if not start < end or end - start > timedelta(days=31):
         fail("INVALID_INTERVAL", _("Choose a valid availability period of up to 31 days."))
     resources = visible_resources(scope, location, resource_type)
-    policies = {r.name: effective(r) for r in resources}
+    location_scopes = {place: scope.ancestors(place) for place in {r.booking_location for r in resources}}
+    policies = effective_many(resources, location_scopes)
     before = max((p["buffer_before"] for p in policies.values()), default=0)
     after = max((p["buffer_after"] for p in policies.values()), default=0)
-    occupancy = av.Occupancy(resources, start - timedelta(minutes=before), end + timedelta(minutes=after))
+    occupancy = av.Occupancy(resources, start - timedelta(minutes=before), end + timedelta(minutes=after),
+                            location_scope=location_scopes)
+    holiday_cache = {}
     result = []
     for r in resources:
         policy = policies[r.name]
@@ -32,7 +35,7 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
         if not reason:
             messages = frappe.local.message_log[:]
             try:
-                check_window(start, end, policy, validate_metadata=False)
+                check_window(start, end, policy, validate_metadata=False, clock=occupancy.clock, holiday_cache=holiday_cache)
             except frappe.ValidationError as error:
                 reason = getattr(error, "code", "UNAVAILABLE")
                 frappe.local.response.pop("booking_error", None)
@@ -83,8 +86,9 @@ def suggest_group(location: str, starts_at: str, ends_at: str, users, resource_t
     resources = {r.name: r for r in visible_resources(scope, location, resource_type) if r.name in ids}
     plan = published(scope, location) or {}
     shapes = {r["resource"]: r for r in plan.get("objects", []) if r.get("resource")}
-    group_ok = {name for name, doc in resources.items()
-                if "Group Booking" in capabilities(doc.resource_type) and effective(doc)["allow_group"]}
+    group_resources = [doc for doc in resources.values() if "Group Booking" in capabilities(doc.resource_type)]
+    location_scopes = {place: scope.ancestors(place) for place in {r.booking_location for r in resources.values()}}
+    group_ok = {name for name, policy in effective_many(group_resources, location_scopes).items() if policy["allow_group"]}
     eligible = {}
     for member in users:
         if not frappe.db.get_value("User", member, "enabled"):
@@ -94,8 +98,8 @@ def suggest_group(location: str, starts_at: str, ends_at: str, users, resource_t
         eligible[member] = [name for name, doc in resources.items() if (
             (member == scope.user or name in group_ok)
             and scope.can(operation, doc.booking_location, doc)
-            and other.can("View", doc.booking_location, doc)
-            and other.can("Book", doc.booking_location, doc)
+            and other.can("View", doc.booking_location, doc, ancestors=location_scopes[doc.booking_location])
+            and other.can("Book", doc.booking_location, doc, ancestors=location_scopes[doc.booking_location])
         )]
         if not eligible[member]:
             return []

@@ -23,7 +23,7 @@ class Conflict(frappe.ValidationError):
 def fail(code, message, *args):
     error = Conflict(message.format(*args) if args else message)
     error.code = code
-    frappe.local.response["booking_error"] = {"code": code}
+    frappe.local.response["booking_error"] = {"code": code, "message": str(error)}
     raise error
 
 

@@ -151,6 +151,18 @@
       "report": 1,
       "export": 1,
       "import": 1
+    },
+    {
+      "role": "Booking Analyst",
+      "select": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "Booking Facility Manager",
+      "select": 1,
+      "report": 1,
+      "export": 1
     }
   ],
   "sort_field": "modified",

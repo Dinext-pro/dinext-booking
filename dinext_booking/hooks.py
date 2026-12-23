@@ -67,6 +67,8 @@ workflow_scenario_final_states = {
 }
 has_permission = {"DN Booking Review": "dinext_booking.approvals.has_review_permission"}
 permission_query_conditions = {"DN Booking Review": "dinext_booking.approvals.review_query"}
+final_has_permission = {"DN Resource": "dinext_booking.catalog.resource_document_read"}
+final_permission_query_conditions = {"DN Resource": "dinext_booking.catalog.resource_query"}
 dinext_dashboard_providers = ["dinext_booking.integrations.dashboard.provide"]
 
 dinext_dashboard_target_access = ["dinext_booking.integrations.dashboard.target_access"]

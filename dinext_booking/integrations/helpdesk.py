@@ -7,8 +7,12 @@ from dinext_booking.core import change, settings
 from dinext_booking.i18n import _
 
 
+def enabled():
+    return settings().enable_helpdesk and "helpdesk" in frappe.get_installed_apps()
+
+
 def create_ticket(incident):
-    if not settings().enable_helpdesk or "helpdesk" not in frappe.get_installed_apps():
+    if not enabled():
         return None
     frappe.db.savepoint("dn_incident_ticket")
     try:

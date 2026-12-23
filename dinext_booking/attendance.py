@@ -10,23 +10,23 @@ from .reservations import log_booking, status_from_items
 
 
 def _context(name, user):
-    pointer = frappe.db.get_value("DN Booking Item", name, "booking")
+    pointer = frappe.db.get_value("DN Booking Item", name, ["booking", "resource"], as_dict=True)
     if not pointer:
         frappe.throw(_("The requested booking position is unavailable."), frappe.PermissionError)
-    booking = row("DN Booking", pointer)
+    booking = row("DN Booking", pointer.booking)
+    resource = row("DN Resource", pointer.resource)
     item = row("DN Booking Item", name)
-    resource = row("DN Resource", item.resource)
     if item.version != booking.active_version:
         fail("BOOKING_STATE", _("This booking position is no longer active."))
     scope = Access(user)
     if user != item.beneficiary and not scope.can("Manage Bookings", resource.booking_location, resource):
         frappe.throw(_("You cannot record attendance for this booking."), frappe.PermissionError)
     scope.require("View", resource.booking_location, resource)
-    return item, resource
+    return booking, item, resource
 
 
 def check_in(name, user, token=None):
-    item, resource = _context(name, user)
+    _, item, resource = _context(name, user)
     if token and resource.qr_token != token:
         frappe.throw(_("The code does not match the reserved resource."), frappe.PermissionError)
     if item.status == "Checked In":
@@ -48,9 +48,9 @@ def check_in(name, user, token=None):
 
 
 def check_out(name, user):
-    from .notifications import publish
+    from .extensions import abandon_if_pending
 
-    item, resource = _context(name, user)
+    booking, item, _ = _context(name, user)
     if item.status == "Released":
         return {"item": name, "status": item.status}
     policy = json_value(item.policy_snapshot, expected=dict)
@@ -59,6 +59,7 @@ def check_out(name, user):
         item.status == "Confirmed" and (clock < item.starts_at or policy["requires_check_in"])
     ) or policy["handover"] or item.status in CUSTODY:
         fail("BOOKING_STATE", _("This position cannot be released from the attendance screen."))
+    abandon_if_pending(booking, user)
     change("DN Booking Item", name, status="Released", completed_at=clock,
            busy_until=min(item.busy_until, clock + timedelta(minutes=policy["buffer_after"])))
     status_from_items(item.booking)

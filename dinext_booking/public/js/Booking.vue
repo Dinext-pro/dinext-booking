@@ -11,6 +11,11 @@
     </nav>
   </div>
   <p v-if="error" class="dn-notice dn-error" role="alert">{{ error }}</p>
+  <div v-if="bundleConflict?.alternatives?.length" class="dn-pills">
+    <span>{{ __("Replace the unavailable resource") }}</span>
+    <button v-for="choice in bundleConflict.alternatives" :key="choice.id" type="button"
+      @click="replaceUnavailable(choice)">{{ choice.label }}</button>
+  </div>
   <p v-if="notice" class="dn-notice" role="status">{{ notice }}</p>
 
   <section v-if="isSearch" class="dn-search-panel">
@@ -169,10 +174,31 @@
           <button type="button" v-if="['Checked In','Confirmed'].includes(i.status)" @click="checkOut(i.id)">{{ __("Release now") }}</button>
         </template>
       </li></ul>
+      <template v-if="b.project && path.startsWith('/app')">
+        <button type="button" :aria-expanded="materials?.booking===b.booking" @click="toggleMaterials(b.booking)">
+          {{ __("Meeting notes and documents") }}
+        </button>
+        <div v-if="materials?.booking===b.booking">
+          <ul v-if="materials.meeting_notes.length || materials.documents.length">
+            <li v-for="note in materials.meeting_notes" :key="note">
+              <a :href="'/app/meeting-notes/'+encodeURIComponent(note)">{{ note }}</a>
+            </li>
+            <li v-for="document in materials.documents" :key="document.revision">
+              <a :href="documentUrl(document)">{{ document.title }}</a>
+            </li>
+          </ul>
+          <p v-else>{{ __("No linked meeting notes or documents.") }}</p>
+          <button type="button" v-if="materials.can_link_meeting" @click="linkMeeting(b.booking)">
+            {{ __("Link meeting notes") }}
+          </button>
+        </div>
+      </template>
       <div v-if="b.own && ['Confirmed','Pending Approval','In Use','Partially Completed'].includes(b.status)" class="dn-pills">
         <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)">{{ __("Move booking") }}</button>
         <button type="button" v-if="b.can_extend" @click="openExtension(b)">{{ __("Extend booking") }}</button>
-        <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking)">{{ __("Withdraw pending move") }}</button>
+        <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking,b.pending_extension)">
+          {{ b.pending_extension ? __("Withdraw pending extension") : __("Withdraw pending move") }}
+        </button>
         <button type="button" @click="cancel(b.booking,0)">{{ __("Cancel booking") }}</button>
         <button type="button" v-if="b.event" @click="cancel(b.booking,1)">{{ __("Release resources and keep meeting") }}</button>
         <button type="button" v-if="b.series" @click="cancelSeries(b.booking)">{{ __("Cancel this and future occurrences") }}</button>
@@ -253,8 +279,15 @@ const states = ["free","mine","busy","held","assigned","partial","unavailable"];
 const labels: Record<string,string> = {free:__("Free"),mine:__("My booking"),busy:__("Busy"),held:__("On hold"),
     assigned:__("Assigned"),partial:__("Partly busy"),unavailable:__("Unavailable")};
 const stateLabel = (key: string) => labels[key] || labels.unavailable;
+const bundleConflict = ref<{resource: string, alternatives: {id: string, label: string}[]} | null>(null);
 const resources = ref<any[]>([]), locations = ref<any[]>([]), bookings = ref<any[]>([]), bundle = ref<any[]>([]);
 const queue = ref<any[]>([]), equipment = ref<any[]>([]), team = ref<any[]>([]), favoriteIds = ref<string[]>([]);
+const materials = ref<{
+    booking: string,
+    meeting_notes: string[],
+    documents: {document: string, revision: string, title: string}[],
+    can_link_meeting: boolean,
+} | null>(null);
 const assignments = ref<any[]>([]), releaseStart = ref(""), releaseEnd = ref("");
 const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string>>({});
 const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
@@ -348,11 +381,40 @@ async function reloadTab() {
     if(view.value==="qr" && token) qr.value=await call("bookings.get_qr",{qr_token:token});
 }
 
+async function loadMaterials(booking: string) {
+    const result = await call("dinext_booking.integrations.projects.booking_materials", {booking});
+    materials.value = {booking, ...result};
+}
+async function toggleMaterials(booking: string) {
+    if (materials.value?.booking === booking) materials.value = null;
+    else await run(() => loadMaterials(booking));
+}
+function linkMeeting(booking: string) {
+    (window as any).frappe.prompt(
+        [{fieldname: "meeting_notes", fieldtype: "Link", options: "Meeting Notes", label: __("Meeting Notes"), reqd: 1}],
+        ({meeting_notes}: {meeting_notes: string}) => run(async () => {
+            await post("dinext_booking.integrations.projects.link_meeting", {booking, meeting_notes});
+            await loadMaterials(booking);
+        }),
+        __("Link meeting notes"), __("Link"),
+    );
+}
+function documentUrl({document, revision}: {document: string, revision: string}) {
+    return "/app/document-management-console?" + new URLSearchParams({document, revision});
+}
+
 function remember(){
     post("configuration.save_preferences",{values:{favorites:favoriteIds.value,location:location.value,
         type:category.value,view:isSearch.value ? view.value : undefined}}).catch(()=>{});
 }
-function chooseView(tab:string){view.value=tab; if (isSearch.value) remember(); else run(reloadTab);}
+function chooseView(tab:string){
+    const wasSearching=isSearch.value;
+    view.value=tab;
+    if(isSearch.value){
+        remember();
+        if(!wasSearching)reload();
+    }else run(reloadTab);
+}
 function selectResource(id:string){selected.value=resources.value.find(r=>r.id===id);policy.value=null;incidentOpen.value=false;}
 function favorite(){
     const id=selected.value.id;
@@ -376,15 +438,27 @@ async function seriesPreview(){await run(async()=>{
     const result=await post("series.preview",{data:payload(),rule:recurrenceRule(),skip_holidays:Number(skipHolidays.value)});
     occurrences.value=result.occurrences;
 });}
+function replaceUnavailable(choice: {id: string, label: string}){
+    const line = bundle.value.find(item => item.resource === bundleConflict.value?.resource);
+    if (!line) return;
+    Object.assign(line, {key: choice.id, resource: choice.id, label: choice.label});
+    bundleConflict.value = null;
+    error.value = "";
+}
 async function submit(){
     const data=payload();
+    bundleConflict.value = null;
     await run(async()=>{
         if(repeat.value && !occurrences.value.length){throw new Error(__("Preview the series before confirming."));}
         const endpoint=editingSeries.value ? "series.update" : editing.value ? "bookings.reschedule" :
             repeat.value ? "series.create" : "bookings.create";
         const result=await post(endpoint,{data,booking:editing.value||undefined,rule:repeat.value?recurrenceRule():undefined,
             mode:editingSeries.value ? editScope.value : undefined,
-            exceptions:excluded.value,skip_holidays:Number(skipHolidays.value),request_id:requestId()});
+            exceptions:excluded.value,skip_holidays:Number(skipHolidays.value),request_id:requestId()})
+            .catch(problem => {
+                if (problem.detail?.alternatives) bundleConflict.value = problem.detail;
+                throw problem;
+            });
         bundle.value=[];editing.value="";editingSeries.value="";repeat.value="";occurrences.value=[];excluded.value=[];
         view.value="my";await reloadTab();
         notice.value=result.status==="Pending Approval"?__("The booking is waiting for approval."):__("The booking is confirmed.");
@@ -429,14 +503,14 @@ async function extend(booking:string){
         const result=await post("bookings.extend",{booking,ends_at:extendTo.value,request_id:requestId()});
         extending.value="";
         await reloadTab();
-        notice.value=result.status==="Pending Approval"?__("The booking is waiting for approval."):__("The booking was extended.");
+        notice.value=result.status==="Pending Approval"?__("The extension is waiting for approval."):__("The booking was extended.");
     });
 }
-async function withdrawMove(booking:string){
+async function withdrawMove(booking:string,extension=false){
     await run(async()=>{
         await post("bookings.withdraw_move",{booking,request_id:requestId()});
         await reloadTab();
-    },__("The pending move was withdrawn."));
+    },extension ? __("The pending extension was withdrawn.") : __("The pending move was withdrawn."));
 }
 async function cancel(booking:string,keep_event:number){
     if(!window.confirm(__("Cancel the selected booking?")))return;
