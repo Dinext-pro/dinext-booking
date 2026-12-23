@@ -19,13 +19,13 @@ bench --site "$FRAPPE_SITE" execute "$verify" --args "$args"
 bench --site "$FRAPPE_SITE" backup --with-files --compress \
   --backup-path-db "$backup_dir/site.sql.gz" \
   --backup-path-conf "$backup_dir/config.json" \
-  --backup-path-files "$backup_dir/public.tar.gz" \
-  --backup-path-private-files "$backup_dir/private.tar.gz"
+  --backup-path-files "$backup_dir/public.tgz" \
+  --backup-path-private-files "$backup_dir/private.tgz"
 
 restore_site=booking-recovery.test
 bench new-site "$restore_site" --db-host 127.0.0.1 --db-root-username root --db-root-password ci --admin-password ci-admin
 bench --site "$restore_site" restore "$backup_dir/site.sql.gz" \
-  --with-public-files "$backup_dir/public.tar.gz" --with-private-files "$backup_dir/private.tar.gz" \
+  --with-public-files "$backup_dir/public.tgz" --with-private-files "$backup_dir/private.tgz" \
   --db-root-username root --db-root-password ci
 bench --site "$restore_site" set-config allow_tests 1 --parse
 bench --site "$restore_site" execute "$verify" --args "$args"
