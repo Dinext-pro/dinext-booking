@@ -1,0 +1,68 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Series",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "organizer",
+      "fieldtype": "Link",
+      "label": "Organizer",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "rrule",
+      "fieldtype": "Data",
+      "label": "Recurrence Rule",
+      "reqd": 1
+    },
+    {
+      "fieldname": "timezone",
+      "fieldtype": "Data",
+      "label": "Timezone",
+      "reqd": 1
+    },
+    {
+      "fieldname": "first_start",
+      "fieldtype": "Datetime",
+      "label": "First Start"
+    },
+    {
+      "fieldname": "last_start",
+      "fieldtype": "Datetime",
+      "label": "Last Start"
+    },
+    {
+      "fieldname": "occurrence_count",
+      "fieldtype": "Int",
+      "label": "Occurrence Count"
+    },
+    {
+      "fieldname": "template",
+      "fieldtype": "JSON",
+      "label": "Template"
+    },
+    {
+      "fieldname": "parent_series",
+      "fieldtype": "Link",
+      "label": "Parent Series",
+      "options": "DN Booking Series"
+    }
+  ],
+  "field_order": [
+    "organizer",
+    "rrule",
+    "timezone",
+    "first_start",
+    "last_start",
+    "occurrence_count",
+    "template",
+    "parent_series"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

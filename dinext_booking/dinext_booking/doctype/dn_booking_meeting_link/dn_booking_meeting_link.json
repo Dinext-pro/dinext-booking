@@ -1,0 +1,30 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Meeting Link",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking",
+      "reqd": 1
+    },
+    {
+      "fieldname": "meeting_notes",
+      "fieldtype": "Data",
+      "label": "Meeting Notes",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "booking",
+    "meeting_notes"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

@@ -1,0 +1,18 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {gridPositions, selectedResource} from "../../dinext_booking/public/js/map_math.mjs";
+
+test("MAP-06 places 30 separate objects within the imported dimensions", () => {
+    const inserted=gridPositions(30,5,800,480);
+    assert.equal(inserted.length,30);
+    assert.equal(new Set(inserted.map(({x,y})=>x+":"+y)).size,30);
+    for(const {x,y,width,height} of inserted) {
+        assert.ok(x-width/2>=0 && x+width/2<=800);
+        assert.ok(y-height/2>=0 && y+height/2<=480);
+    }
+});
+test("AT-20 uses the linked id across geometry revisions",()=>{
+    assert.equal(selectedResource([{resource:"A",x:30},{resource:"B",x:96}],"A").x,30);
+    assert.equal(selectedResource([{resource:"A",x:60}],"A").x,60);
+    assert.equal(selectedResource([{resource:"B",x:90}],"A"),undefined);
+});

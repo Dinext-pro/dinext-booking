@@ -1,0 +1,14 @@
+{
+  "name": "dinext-booking",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "dependencies": {
+    "konva": "9.3.22"
+  },
+  "scripts": {
+    "test:booking": "node --test tests/frontend/*.test.mjs",
+    "test:translations": "python3 scripts/check_translations.py",
+    "test:architecture": "python3 scripts/check_architecture.py"
+  }
+}

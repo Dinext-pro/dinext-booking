@@ -1,0 +1,37 @@
+{
+  "doctype": "DocType",
+  "name": "DN Opening Window",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "weekday",
+      "fieldtype": "Select",
+      "label": "Weekday",
+      "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+      "reqd": 1
+    },
+    {
+      "fieldname": "opens_at",
+      "fieldtype": "Time",
+      "label": "Opens At",
+      "reqd": 1
+    },
+    {
+      "fieldname": "closes_at",
+      "fieldtype": "Time",
+      "label": "Closes At",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "weekday",
+    "opens_at",
+    "closes_at"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}

@@ -1,0 +1,80 @@
+{
+  "doctype": "DocType",
+  "name": "DN Equipment Handover",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "item",
+      "fieldtype": "Link",
+      "label": "Item",
+      "options": "DN Booking Item",
+      "reqd": 1
+    },
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource",
+      "reqd": 1
+    },
+    {
+      "fieldname": "action",
+      "fieldtype": "Select",
+      "label": "Action",
+      "options": "Issue\nTransfer\nMove\nReturn\nDamage\nLost",
+      "reqd": 1
+    },
+    {
+      "fieldname": "operator",
+      "fieldtype": "Link",
+      "label": "Operator",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "beneficiary",
+      "fieldtype": "Link",
+      "label": "Beneficiary",
+      "options": "User"
+    },
+    {
+      "fieldname": "booking_location",
+      "fieldtype": "Link",
+      "label": "Booking Location",
+      "options": "DN Booking Location"
+    },
+    {
+      "fieldname": "at_resource",
+      "fieldtype": "Link",
+      "label": "At Resource",
+      "options": "DN Resource"
+    },
+    {
+      "fieldname": "occurred_at",
+      "fieldtype": "Datetime",
+      "label": "Occurred At"
+    },
+    {
+      "fieldname": "condition_note",
+      "fieldtype": "Small Text",
+      "label": "Condition Note"
+    }
+  ],
+  "field_order": [
+    "item",
+    "resource",
+    "action",
+    "operator",
+    "beneficiary",
+    "booking_location",
+    "at_resource",
+    "occurred_at",
+    "condition_note"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

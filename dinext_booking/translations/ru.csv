@@ -1,0 +1,757 @@
+A confirmed booking needs attention after a change in permissions.,Проверьте подтверждённую бронь после изменения прав доступа.
+A mapped resource is unavailable in this location.,Ресурс на плане недоступен в этой локации.
+A polygon must have between 3 and 128 vertices.,У полигона должно быть от 3 до 128 вершин.
+A polygon vertex must have two coordinates.,У вершины полигона должно быть две координаты.
+A rectangle must have positive dimensions.,Ширина и высота прямоугольника должны быть больше нуля.
+A reservation was released after the check-in deadline.,Бронь снята по истечении срока регистрации прибытия.
+A reserved item is overdue for return.,Истёк срок возврата забронированного предмета.
+A resource appears more than once at the same time in this request.,Ресурс указан в заявке несколько раз на пересекающиеся интервалы.
+A resource can only appear once on a plan.,Один ресурс можно разместить на плане только один раз.
+A resource in your booking has been closed.,Один из ресурсов в вашей брони закрыт.
+A resource is available for your waiting list request.,"Освободился ресурс, который вы ожидаете."
+A role operation is listed more than once.,Операция для этой роли уже указана.
+A waiting list is not available for this selection.,Для выбранных ресурсов очередь недоступна.
+Accept offer,Принять предложение
+Accepted,Принято,Dinext Booking
+Access Review,Проверка прав доступа
+Action,Действие,Dinext Booking
+Actions,Действия,Dinext Booking
+Active,Активен,Dinext Booking
+Active Floor Plan,Опубликованный план
+Active Version,Действующая версия
+Actor,Инициатор,Dinext Booking
+Add layer,Добавить слой
+Add On Type,Тип дополнительного ресурса
+Add options for the selected characteristic type.,Добавьте варианты для выбранного типа характеристики.
+Add to booking,Добавить в бронь
+Add to favorites,Добавить в избранное
+Added to the waiting list.,Вы добавлены в очередь.
+advance_days,Горизонт бронирования в днях
+All matching resources are already on the plan.,Все подходящие ресурсы уже на плане.
+All types,Все типы
+Allow,Разрешить,Dinext Booking
+allow_checkout,Разрешить досрочное освобождение
+allow_cross_day,Разрешить бронь на несколько дней
+allow_extend,Разрешить продление
+allow_group,Разрешить групповую бронь
+allow_holidays,Разрешить бронирование в праздники
+allow_series,Разрешить серии
+Allowed Groups,Разрешённые группы
+Any,Любое значение,Dinext Booking
+Approval Groups,Группы согласования
+Approval Groups Mode,Применение групп согласования
+approval_required,Требуется согласование
+Approve,Согласовать,Dinext Booking
+Approved,Согласовано,Dinext Booking
+Approver Group,Группа согласующих
+Archived,Архив,Dinext Booking
+Arrival recorded.,Прибытие подтверждено.
+Asset,Основное средство,Dinext Booking
+Assign the resource to one user or one group.,Закрепите ресурс за одним пользователем или одной группой.
+Assigned,Закреплено,Dinext Booking
+Assigned resources,Закреплённые ресурсы
+Assignment,Закрепление,Dinext Booking
+At Resource,У ресурса
+Attempts,Попытки,Dinext Booking
+Background file,Файл подложки
+Background File,Файл подложки
+Base Plan,Исходный план
+Beneficiary,Получатель
+Book,Бронировать,Dinext Booking
+Book for Others,Бронировать для других
+Book project resources,Забронировать ресурсы проекта
+Booking,Бронирование
+Booking Administrator,Администратор бронирования
+Booking Analyst,Аналитик бронирования
+Booking Approval Closed,Согласование брони закрыто
+Booking approvals are not configured on this site.,На этом сайте не настроено согласование бронирований.
+Booking Approved,Бронь согласована
+Booking Approver,Согласующий бронирования
+Booking Awaiting Approval,Бронь ожидает согласования
+Booking calendar,Календарь бронирований
+Booking Configuration,Настройки бронирования
+Booking Coordinator,Координатор бронирования
+Booking Facility Manager,Управляющий ресурсами
+Booking is disabled for portal users.,Бронирование отключено для пользователей портала.
+Booking is disabled for this site.,Бронирование отключено на этом сайте.
+Booking issue could not be sent to Helpdesk.,Не удалось передать обращение в Helpdesk.
+Booking Location,Локация бронирования
+Booking Management,Управление ресурсами
+Booking Map Editor,Редактор планов бронирования
+Booking notification could not be sent.,Не удалось отправить уведомление о брони.
+Booking Notification Rule,Правило уведомления о брони
+Booking Operations,Операции с ресурсами
+Booking Operator,Оператор бронирования
+Booking Plan Editor,Редактор планов
+Booking Rejected,Бронь отклонена
+Booking request,Заявка на бронирование
+Booking Request Approver Group,Группа согласования заявки
+Booking Settings,Общие настройки бронирования
+Booking update,Изменение брони
+Booking User,Пользователь бронирования
+Booking views,Разделы бронирования
+Bookings,Бронирования
+Boolean,Да или нет,Dinext Booking
+Branch,Филиал,Dinext Booking
+buffer_after,Буфер после брони в минутах
+buffer_before,Буфер до брони в минутах
+Busy,Занято,Dinext Booking
+Busy From,Занято с
+Busy Only,Только занятость
+Busy Until,Занято до
+Calendar,Календарь,Dinext Booking
+Calendar booking is disabled.,Связь с календарём отключена.
+Cancel,Отменить,Dinext Booking
+Cancel booking,Отменить бронь
+Cancel the pending proposal before starting another move.,"Отмените текущую заявку на перенос, чтобы подать новую."
+Cancel the selected booking?,Отменить выбранную бронь?
+Cancel this and future occurrences,Отменить это и будущие повторения
+Cancel this and future occurrences?,Отменить это и будущие повторения?
+cancel_before_minutes,Срок отмены в минутах до начала
+Cancelled,Отменено,Dinext Booking
+Capabilities,Возможности
+Capability,Возможность,Dinext Booking
+Capacity,Вместимость,Dinext Booking
+Capacity cannot be negative.,Вместимость не может быть отрицательной.
+Capacity in Minutes,Доступно минут
+Channel,Канал,Dinext Booking
+Characteristics,Характеристики
+Check in,Подтвердить прибытие
+Check In,Регистрация прибытия,Dinext Booking
+Checked In,Прибытие подтверждено
+Checked In At,Время прибытия
+Choice,Один вариант
+Choose a destination in the same company.,Выберите место назначения в той же компании.
+Choose a location to see its resources.,"Выберите локацию, чтобы увидеть её ресурсы."
+Choose a period within the active assignment.,Выберите период в пределах действующего закрепления.
+Choose a report period of up to 93 days.,Выберите период отчёта до 93 дней.
+Choose a start time in the future.,Выберите время начала в будущем.
+Choose a supported background file and page.,Выберите файл подложки поддерживаемого формата и страницу.
+Choose a valid availability period of up to 31 days.,Выберите период проверки доступности до 31 дня.
+Choose a valid booking recipient and destination.,Проверьте получателя и место назначения.
+Choose a valid equipment operation.,Выберите допустимую операцию с оборудованием.
+Choose a valid future period.,Выберите допустимый период в будущем.
+Choose a valid quantity range for the add-on resource.,Укажите допустимый диапазон количества дополнительных ресурсов.
+Choose a valid resource.,Выберите доступный ресурс.
+Choose a valid set of distinct recipients.,Выберите разных получателей.
+Choose an authorized recipient for the transfer.,Выберите получателя с правом на использование ресурса.
+Choose positions belonging to the current booking.,Выберите позиции из действующей брони.
+Choose times on the booking interval.,Выберите время с учётом шага бронирования.
+Closes At,Время закрытия
+Closures,Закрытия
+Code prefix,Префикс кода
+Columns,Столбцы,Dinext Booking
+Command Retention Days,Срок хранения команд в днях
+Companions,Дополнительные ресурсы
+Company,Компания,Dinext Booking
+Complete current use before moving this booking.,Завершите текущее использование перед переносом брони.
+Completed,Завершено,Dinext Booking
+Completed At,Время завершения,Dinext Booking
+Condition Note,Заметка о состоянии
+Confirm arrival,Подтвердить прибытие
+Confirm booking,Подтвердить бронь
+Confirmed,Подтверждено,Dinext Booking
+Could not create a workflow task for the booking.,Не удалось создать задачу на согласование брони.
+Create,Создать,Dinext Booking
+Create a calendar event,Создать событие в календаре
+Create a separate calendar event for each occurrence of a series.,Создайте отдельное календарное событие для каждого повторения.
+Create and place,Создать и разместить
+Create and place resources,Создание и размещение ресурсов
+Current Holder,Текущий получатель
+Current Location,Текущее местоположение
+Daily,Ежедневно,Dinext Booking
+Damage,Повреждение
+Decimal,Дробное число,Dinext Booking
+Declined,Отказ,Dinext Booking
+Dedupe Key,Ключ устранения дублей
+Default layer,Слой по умолчанию
+Default Policy,Политика по умолчанию
+Deny,Запретить,Dinext Booking
+Department,Подразделение,Dinext Booking
+Describe the problem before sending the report.,Опишите проблему перед отправкой обращения.
+Description,Описание,Dinext Booking
+Desk,Рабочее место,Dinext Booking
+Destination,Место назначения
+Details,Подробности,Dinext Booking
+Digest,Контрольная сумма,Dinext Booking
+Dinext Booking,Бронирование Dinext
+Dinext Booking Approval,Согласование бронирования Dinext
+Disable,Отключить,Dinext Booking
+Display Name,Отображаемое название
+DN Approval Group,Группа согласования бронирований
+DN Assignment,Закрепление ресурса
+DN Assignment Release,Период освобождения закреплённого ресурса
+DN Booking,Бронь ресурса
+DN Booking Command,Команда бронирования
+DN Booking Exception,Исключение из серии бронирований
+DN Booking Grant,Разрешение на бронирование
+DN Booking Item,Позиция брони
+DN Booking Location,Локация бронирования
+DN Booking Location Type,Тип локации бронирования
+DN Booking Log,Журнал бронирования
+DN Booking Meeting Link,Связь с протоколом встречи
+DN Booking Notification Rule,Правило уведомлений о брони
+DN Booking Outbox,Очередь уведомлений о брони
+DN Booking Policy,Политика бронирования
+DN Booking Policy Rule,Параметр политики бронирования
+DN Booking Request,Заявка на бронирование
+DN Booking Review,Согласование бронирования
+DN Booking Role Action,Операция роли бронирования
+DN Booking Series,Серия бронирований
+DN Booking Settings,Общие настройки бронирования
+DN Booking Version,Версия брони
+DN Closure,Закрытие ресурса
+DN Equipment Handover,Операция с оборудованием
+DN Floor Plan,План помещения
+DN Opening Window,Рабочий интервал локации
+DN Plan Layer,Слой плана
+DN Plan Object,Объект плана
+DN Policy Binding,Привязка политики бронирования
+DN Resource,Бронируемый ресурс
+DN Resource Capability,Возможность типа ресурса
+DN Resource Compatibility,Совместимость ресурсов
+DN Resource Feature,Характеристика ресурса
+DN Resource Feature Option,Вариант характеристики ресурса
+DN Resource Feature Value,Значение характеристики ресурса
+DN Resource Incident,Проблема с ресурсом
+DN Resource Type,Тип бронируемого ресурса
+DN Resource Type Feature,Характеристика типа ресурса
+DN Waitlist Entry,Запись в очереди бронирования
+Draft,Черновик,Dinext Booking
+Draft created.,Черновик создан.
+Draft saved.,Черновик сохранён.,Dinext Booking
+Duplicate object,Дублировать объект
+early_minutes,Ранняя регистрация в минутах до начала
+Edit Map,Редактировать план
+Effect,Действие правила
+Effective policy,Действующая политика
+Email,Электронная почта,Dinext Booking
+Email Template,Шаблон письма,Dinext Booking
+Emergency,Аварийное закрытие
+Employee,Сотрудник,Dinext Booking
+Empty,Пусто,Dinext Booking
+Enable asset links for this resource type.,Разрешите связь с основными средствами для этого типа ресурса.
+Enable Calendar,Подключить календарь
+Enable Helpdesk,Подключить Helpdesk
+Enable Portal,Включить портал
+Enable Projects,Подключить проекты
+Enable Raven,Подключить Raven
+Enabled,Включено,Dinext Booking
+End,Окончание,Dinext Booking
+Ends At,Время окончания
+"Enter a resource code with letters, numbers, spaces, dots, hyphens or underscores.","Укажите код ресурса. Допустимы буквы, цифры, пробелы, точки, дефисы и подчёркивания."
+Enter a valid date and time.,Введите корректные дату и время.
+Enter a valid finite recurrence rule.,Укажите корректное правило повторения с ограниченным сроком.
+Enter a valid participant count.,Укажите допустимое количество участников.
+Enter all required resource characteristics.,Заполните обязательные характеристики ресурса.
+Enter the purpose of the booking.,Укажите цель бронирования.
+Equipment,Оборудование
+Equipment handover,Выдача и возврат оборудования
+Equipment handover is unavailable for this resource.,Этот ресурс не выдаётся через оператора.
+Equipment in my custody,Оборудование у меня
+Equipment operation recorded.,Операция с оборудованием записана.
+Equipment Overdue,Просроченный возврат оборудования
+Event,Событие,Dinext Booking
+Event Intent,Параметры календарного события
+Exclude this date,Исключить эту дату
+Expected arrivals,Ожидаемые прибытия
+Expired,Срок истёк,Dinext Booking
+Failed,Ошибка,Dinext Booking
+Favorites,Избранное,Dinext Booking
+Feature,Характеристика,Dinext Booking
+Features,Характеристики
+Filterable,Использовать в фильтрах
+Find an alternative,Найти вариант замены
+Find nearby places for the team,Подобрать команде соседние места
+Find resources,Найти ресурсы
+Finish polygon,Завершить полигон
+First Start,Начало первого повторения
+Floor plan,План помещения
+Free,Свободно,Dinext Booking
+Free only,Только свободные
+Friday,Пятница,Dinext Booking
+From Date,Дата начала,Dinext Booking
+Grid spacing,Шаг сетки
+Group Booking,Групповое бронирование
+Handover,Выдача и возврат
+Height,Высота,Dinext Booking
+Hide list,Скрыть список
+Hold Until,Удерживать до
+hold_minutes,Удержание на согласовании в минутах
+Holiday List,Календарь праздников,Dinext Booking
+Hours,Рабочие часы,Dinext Booking
+Icon,Значок,Dinext Booking
+Image,Изображение,Dinext Booking
+Import office template,Импортировать офисный шаблон
+In Use,Используется
+Inactive,Неактивен,Dinext Booking
+Include a time zone or UTC offset.,Укажите часовой пояс или смещение UTC.
+Include Children,Включать дочерние локации
+Inherit,Наследовать,Dinext Booking
+Integer,Целое число,Dinext Booking
+Interactive shapes on the same layer overlap.,Интерактивные фигуры на одном слое пересекаются.
+Internal Team,Внутренняя команда
+Invalid data format.,Некорректный формат данных.
+Invalid JSON value.,Некорректное значение JSON.
+Invalid resource characteristic value.,Некорректное значение характеристики ресурса.
+Invalid value for booking policy setting {0}.,Недопустимое значение настройки «{0}».
+Issue,Выдать,Dinext Booking
+Issue the equipment to the designated recipient.,Выдайте оборудование указанному получателю.
+Issued,Выдано,Dinext Booking
+It is too early to check in.,Окно регистрации прибытия ещё не открылось.
+Item,Позиция,Dinext Booking
+Join waiting list,Встать в очередь
+Keep plan objects within the background boundaries.,Разместите объекты внутри границ подложки.
+Label,Подпись,Dinext Booking
+Last Start,Начало последнего повторения
+late_minutes,Допустимое опоздание в минутах
+Layer,Слой
+Layer Key,Ключ слоя
+Layer name,Название слоя
+Layers,Слои
+Leave waiting list,Выйти из очереди
+Limits must be greater than zero.,Лимиты должны быть больше нуля.
+List,Список,Dinext Booking
+Location,Локация,Dinext Booking
+Location Access,Доступ к локациям
+Location Closed,Локация закрыта
+Location Type,Тип локации
+Locations,Локации
+Lost,Утрачено,Dinext Booking
+Maintenance,Обслуживание,Dinext Booking
+Manage Bookings,Управлять бронями
+Manage Resources,Управлять ресурсами
+Manager Group,Группа управляющих
+Map,Карта,Dinext Booking
+marker,Маркер
+Marker,Маркер
+Max Draft Objects,Лимит объектов в черновике
+Max Items,Максимальное количество
+max_active,Лимит активных броней
+max_minutes,Максимальная длительность в минутах
+max_minutes_day,Лимит минут в день
+max_minutes_week,Лимит минут в неделю
+Meeting Notes,Протокол встречи,Dinext Booking
+Meeting notes and documents,Протоколы и документы,Dinext Booking
+Link meeting notes,Связать протокол встречи,Dinext Booking
+No linked meeting notes or documents.,Связанных протоколов и документов пока нет.,Dinext Booking
+Link,Связать,Dinext Booking
+Meeting Room,Переговорная
+Min Items,Минимальное количество
+min_minutes,Минимальная длительность в минутах
+Minimum capacity,Минимальная вместимость
+Mode,Режим,Dinext Booking
+Monday,Понедельник,Dinext Booking
+Monthly,Ежемесячно,Dinext Booking
+Move,Переместить,Dinext Booking
+Move booking,Перенести бронь
+Multiple Choice,Несколько вариантов
+My booking,Моя бронь
+My bookings,Мои бронирования
+My Bookings,Мои бронирования
+Name or code,Название или код
+New draft,Создать черновик
+Next Attempt At,Время следующей попытки
+No,Нет,Dinext Booking
+No active booking was found for this resource.,У вас нет активной брони этого ресурса.
+No alternative was found.,Подходящей замены нет.
+No approval group is configured for this resource.,Для ресурса не настроена группа согласования.
+No booking occurrences remain in this series.,В серии не осталось дат для бронирования.
+No eligible approver is available for the booking.,Для этой брони нет доступного согласующего.
+No floor plan has been published.,План ещё не опубликован.
+No future occurrences match the requested change.,"Нет будущих повторений, к которым можно применить изменение."
+No records for the selected period.,За выбранный период записей нет.
+No resources are available in this location.,В этой локации нет доступных ресурсов.
+No Show,Неявка,Dinext Booking
+No shows,Неявки
+no_parallel_key,Группа исключения параллельных броней
+None,Нет,Dinext Booking
+Object Key,Ключ объекта
+Objects,Объекты
+Occupant Group,Группа пользователей для показа имён
+Occurred At,Время события
+Occurrence Count,Количество повторений
+Occurrence Key,Ключ повторения
+Occurrences,Повторения,Dinext Booking
+Offer Until,Предложение действует до
+offer_minutes,Время действия предложения в минутах
+Offered,Предложено
+Offered Resource,Предложенный ресурс
+On hold,Удерживается
+Once,Однократно
+Only a booking administrator can import a template.,Импортировать шаблон может администратор бронирования.
+Only a confirmed booking can be extended.,Продлить можно только подтверждённую бронь.
+Open,Открыто,Dinext Booking
+Open the linked booking to request a move that needs approval.,"Откройте связанную бронь, чтобы подать перенос на согласование."
+Opening Mode,Применение рабочих часов
+Opening time must precede closing time.,Время открытия должно быть раньше времени закрытия.
+Opens At,Время открытия
+Operate,Выдавать и принимать
+Operation,Операция,Dinext Booking
+Operational Status,Состояние ресурса
+Operator,Оператор,Dinext Booking
+Operator Group,Группа операторов
+Organizer,Организатор,Dinext Booking
+Original Start,Исходное время начала
+Outbox Retention Days,Срок хранения отправок в днях
+Overdue,Просрочено,Dinext Booking
+Pan,Перемещение холста
+Parent Series,Исходная серия
+Parking Space,Парковочное место
+Partially Completed,Частично завершено,Dinext Booking
+Participant Count,Количество участников
+Participants,Участники,Dinext Booking
+Partly busy,Частично занято
+Payload,Данные операции,Dinext Booking
+PDF page,Страница PDF
+Pdf Page Limit,Лимит страниц PDF
+Pending,Ожидает обработки,Dinext Booking
+Pending Approval,На согласовании,Dinext Booking
+Pending approvals,На согласовании
+Permission expiration must be after its start.,Права должны прекращаться позже начала их действия.
+Pickup location,Пункт выдачи
+Pickup Location,Пункт выдачи
+Place existing resources,Разместить существующие ресурсы
+Place in a grid,Разместить сеткой
+Plan coordinates must be finite numbers.,Координаты плана должны быть конечными числами.
+Plan layers require unique identifiers.,У слоёв плана должны быть уникальные идентификаторы.
+Plan object identifiers must be unique.,Идентификаторы объектов на плане должны быть уникальны.
+Plan objects require a valid identifier.,У каждого объекта плана должен быть корректный идентификатор.
+Plan published.,План опубликован.
+Plan version,Версия плана
+Plan zones must belong to the location.,Зоны плана должны принадлежать выбранной локации.
+Planned Minutes,Забронировано минут
+Planned Utilization,Плановая загрузка
+Points,Вершины,Dinext Booking
+Policies,Политики
+Policy,Политика,Dinext Booking
+Policy Bindings,Привязки политик
+Policy Snapshot,Применённая политика
+Policy source,Источник правила
+polygon,Полигон
+Polygon,Полигон
+Polygon edges cannot cross.,Рёбра полигона не должны пересекаться.
+Portable Equipment,Переносное оборудование
+Preparation and return times cannot be negative.,Время подготовки и возврата не может быть отрицательным.
+Preparation Minutes,Минуты подготовки
+Preparing the background…,Подготовка подложки…
+Preview plan,Предпросмотр плана
+Preview series,Предпросмотр серии
+Preview the series before confirming.,Проверьте даты серии перед подтверждением.
+Primary Type,Тип основного ресурса
+Privacy Mode,Режим конфиденциальности
+Problem description,Описание проблемы
+Processing State,Состояние обработки
+Project,Проект,Dinext Booking
+project_required,Обязателен проект
+Proposed Version,Предлагаемая версия
+Publish,Опубликовать,Dinext Booking
+Publish Map,Публиковать план
+Publish plans through the plan editor.,Публикуйте планы через редактор.
+Published,Опубликовано,Dinext Booking
+Published At,Время публикации
+Published By,Кто опубликовал
+Purpose,Цель,Dinext Booking
+purpose_required,Обязательна цель
+QR,QR-код
+QR requires check-in or equipment handover.,Для QR-кода включите регистрацию прибытия или выдачу оборудования.
+QR Token,Идентификатор QR-кода
+Quantity,Количество,Dinext Booking
+Raster Max Side,Предельный размер стороны изображения
+Raven,Raven
+Raven Bot,Бот Raven
+Ready,Готово,Dinext Booking
+Reason,Причина,Dinext Booking
+Recipient,Получатель,Dinext Booking
+Recorded Minutes,Использовано минут
+Recorded Utilization,Подтверждённая загрузка
+rectangle,Прямоугольник
+Rectangle,Прямоугольник
+Recurrence,Повторение
+Recurrence Rule,Правило повторения
+Recurring bookings need a supported frequency and an end.,Укажите частоту и границу серии.
+Redo,Повторить,Dinext Booking
+Rejected,Отклонено,Dinext Booking
+Release now,Освободить сейчас
+Release resources and keep meeting,Освободить ресурсы и сохранить встречу
+Release the linked booking before deleting this event.,Освободите связанную бронь перед удалением события.
+release_on_no_show,Освобождать ресурс при неявке
+Released,Освобождено
+Relocation,Перемещение
+Reminder,Напоминание,Dinext Booking
+Remove duplicate entries.,Удалите повторяющиеся строки.
+Remove favorite,Убрать из избранного
+Remove object,Удалить объект
+Remove resource,Убрать ресурс
+Repeat,Повторение,Dinext Booking
+Report,Отчёт,Dinext Booking
+Report a problem,Сообщить о проблеме
+Reported By,Автор сообщения
+Request,Заявка
+Request ID,Идентификатор команды,Dinext Booking
+Required,Обязательно,Dinext Booking
+requires_check_in,Требуется регистрация прибытия
+requires_qr,Требуется QR-код
+Reschedule,Перенести,Dinext Booking
+Rescheduled,Перенесено
+Reset zoom,Сбросить масштаб
+Resolve confirmed bookings before withdrawing this release.,Урегулируйте подтверждённые брони перед отзывом свободного периода.
+Resolve existing reservations before assigning the resource.,Урегулируйте существующие брони перед закреплением ресурса.
+Resolve existing reservations or use an emergency closure.,Урегулируйте существующие брони или оформите аварийное закрытие.
+Resolved,Решено,Dinext Booking
+Resource,Ресурс,Dinext Booking
+Resource {0} is no longer available for the selected period.,Ресурс «{0}» больше недоступен в выбранное время.
+Resource {0} is unavailable.,Ресурс «{0}» недоступен.
+Resource booking,Бронирование ресурсов
+Resource Booking,Бронирование ресурсов
+Resource Code,Код ресурса
+Resource issue,Проблема с ресурсом
+Resource issues,Проблемы с ресурсами
+Resource Type,Тип ресурса,Dinext Booking
+Resource Types,Типы ресурсов
+Resource Utilization,Загрузка ресурсов
+Resources,Ресурсы,Dinext Booking
+Responsible User,Ответственный,Dinext Booking
+Restore version,Восстановить версию
+Result,Результат,Dinext Booking
+Return,Вернуть,Dinext Booking
+Return by,Вернуть до
+Return Minutes,Минуты на возврат
+Returned,Возвращено
+Revision,Редакция,Dinext Booking
+Role,Роль,Dinext Booking
+Role Actions,Операции по ролям
+Rotation,Поворот
+Rules,Правила,Dinext Booking
+Same Location,В той же локации
+Saturday,Суббота,Dinext Booking
+Save draft,Сохранить черновик,Dinext Booking
+Scan the code on the resource before checking in.,"Отсканируйте код на ресурсе, чтобы подтвердить прибытие."
+Schedule,Расписание,Dinext Booking
+Site default,Настройка сайта по умолчанию
+Scheduler Batch,Размер пакета фонового задания
+Schema Version,Версия формата,Dinext Booking
+Scope Key,Ключ области действия
+Search resources,Поиск ресурсов
+Select,Выбрать,Dinext Booking
+Select a booking and an edit scope for its series.,"Выберите бронь и повторения серии, к которым применить изменение."
+Select a group that can see occupants.,"Выберите группу, которой разрешено видеть имена."
+Select a location,Выберите локацию
+Select a mapped type and a valid number of resources.,Выберите тип с поддержкой карты и допустимое количество ресурсов.
+Select a plan,Выберите план
+Select a project for this booking.,Выберите проект для этой брони.
+Select a resource,Выбрать ресурс
+Select a resource configured for calendar events.,"Выберите ресурс, для которого включена связь с календарём."
+Select a resource in the selected location.,Выберите ресурс в указанной локации.
+Select a resource on the plan or in the list.,Выберите ресурс на плане или в списке.
+Select a valid IANA time zone.,Выберите допустимый часовой пояс IANA.
+Select a valid shape for the plan object.,Выберите допустимую фигуру для объекта плана.
+Select an existing layer for each object.,Выберите существующий слой для каждого объекта.
+Select an object or add a shape.,Выберите объект или добавьте фигуру.
+Select at least one resource within the request limit.,Выберите хотя бы один ресурс в пределах лимита заявки.
+Select distinct equipment positions.,Выберите разные позиции оборудования.
+Select either a resource or a wider policy scope.,Выберите конкретный ресурс или более широкую область политики.
+Select either a specific resource or a resource type.,Выберите конкретный ресурс или тип ресурса.
+Selected object,Выбранный объект
+Send report,Отправить обращение
+Sent,Отправлено,Dinext Booking
+Sent At,Время отправки
+Series,Серия,Dinext Booking
+series_limit,Лимит повторений
+Set,Установить,Dinext Booking
+Setting,Настройка,Dinext Booking
+Shape,Фигура
+Show list,Показать список
+Show report,Показать отчёт
+Sign in to use booking.,Войдите в аккаунт для бронирования.
+Skip,Пропустить,Dinext Booking
+Skip holidays,Пропускать праздники
+Snap to grid,Привязать к сетке
+Sort Order,Порядок сортировки,Dinext Booking
+Source File,Исходный файл
+Source Page,Номер исходной страницы
+Start,Начало,Dinext Booking
+Starts At,Время начала
+Status,Статус,Dinext Booking
+step_minutes,Шаг времени в минутах
+Subject,Субъект,Dinext Booking
+Subject Type,Тип субъекта,Dinext Booking
+Submit move,Оформить перенос
+Sunday,Воскресенье,Dinext Booking
+Supply a request identifier between 8 and 128 characters.,Укажите идентификатор команды длиной от 8 до 128 символов.
+Template,Шаблон,Dinext Booking
+text,Текст
+Text,Текст,Dinext Booking
+The approval source cannot be changed.,Источник согласования нельзя изменить.
+The background could not be processed.,Не удалось обработать подложку.
+The background file exceeds the upload limit.,Файл подложки превышает допустимый размер.
+The booking hold has expired.,Время удержания брони истекло.
+The booking is confirmed.,Бронь подтверждена.
+The booking is waiting for approval.,Бронь ожидает согласования.
+The booking recipient is unavailable.,Получатель брони недоступен.
+The booking request could not be completed.,Не удалось выполнить запрос бронирования.
+The booking was cancelled.,Бронь отменена.
+The cancellation deadline for this resource has passed.,Срок отмены брони этого ресурса истёк.
+The check-in window has closed.,Окно регистрации прибытия закрыто.
+The code does not match the reserved resource.,Код не соответствует забронированному ресурсу.
+The destination does not belong to the selected location.,Место назначения находится в другой локации.
+The duration is outside the allowed range.,Длительность выходит за допустимые пределы.
+The end must be after the start.,Время окончания должно быть позже времени начала.
+The event already has a booking.,У события уже есть бронь.
+The linked asset is unavailable.,Связанное основное средство недоступно.
+The meeting notes must belong to the booking's project.,Протокол должен относиться к проекту брони.
+The office template was imported.,Офисный шаблон импортирован.
+The polygon has duplicate vertices or zero area.,У полигона совпадают вершины или нулевая площадь.
+The problem was recorded.,Проблема зарегистрирована.
+The recipient already has a booking of this category at that time.,У получателя уже есть бронь этой категории на выбранное время.
+The recipient's active booking limit has been reached.,Получатель достиг лимита активных броней.
+The recipient's booking time limit has been reached.,Получатель исчерпал лимит времени бронирования.
+The remaining time was released.,Оставшееся время освобождено.
+The request exceeds the supported size.,Заявка превышает допустимый размер.
+The requested booking position is unavailable.,Запрошенная позиция брони недоступна.
+The requested calendar event is unavailable.,Календарное событие недоступно.
+The requested plan is unavailable.,Запрошенный план недоступен.
+The requested record is unavailable.,Запись недоступна.
+The requested resource combination does not match its booking rules.,Выбранный комплект не соответствует правилам бронирования.
+The requested resource is unavailable.,Запрошенный ресурс недоступен.
+The resource has no booking location.,У ресурса не указана локация бронирования.
+The resource is closed on a holiday.,Ресурс закрыт в праздничный день.
+The selected booking position is unavailable.,Выбранная позиция брони недоступна.
+The selected meeting notes are unavailable.,Выбранный протокол недоступен.
+The selected occurrence cannot be changed.,Выбранное повторение нельзя изменить.
+The selected period is outside opening hours.,Выбранный период выходит за рабочие часы.
+The selected project is unavailable.,Выбранный проект недоступен.
+The selected resource cannot accommodate that many participants.,Вместимость ресурса меньше заявленного числа участников.
+The series exceeds the maximum number of occurrences.,В серии превышен лимит повторений.
+The start is beyond the booking horizon.,Время начала выходит за горизонт бронирования.
+The waiting list entry is unavailable.,Запись в очереди недоступна.
+There are not enough eligible places for the team.,Для команды не хватает подходящих мест.
+There is already an assignment in the selected period.,На выбранный период уже действует закрепление.
+This booking cannot be extended to the selected time.,Продлить бронь до выбранного времени нельзя.
+This booking cannot be moved.,Эту бронь нельзя перенести.
+This booking position is no longer active.,Эта позиция брони больше не действует.
+This booking position is not available for check-in.,Для этой позиции нельзя подтвердить прибытие.
+This characteristic is already assigned to the resource type.,Характеристика уже добавлена к этому типу ресурса.
+This characteristic is not available for the resource type.,Характеристика недоступна для этого типа ресурсов.
+This item has not been issued.,Предмет ещё не выдан.
+This item is not available for issue.,Предмет недоступен для выдачи.
+This local time does not exist.,Указанного местного времени не существует.
+This local time is ambiguous. Include its UTC offset.,Указанное местное время повторяется. Введите смещение относительно UTC.
+This plan changed. Reload it before continuing.,"План изменился. Обновите его, чтобы продолжить."
+This plan exceeds the object limit.,На плане превышен лимит объектов.
+This policy setting requires a positive value.,Укажите положительное значение для этой настройки.
+This position cannot be released from the attendance screen.,Эту позицию нельзя освободить на экране регистрации прибытия.
+This recurrence setting is not supported.,Этот параметр повторения не поддерживается.
+This request identifier was used with different parameters.,Этот идентификатор команды уже использован с другими параметрами.
+This resource cannot be delivered to another place.,Этот ресурс нельзя доставить в другое место.
+This resource cannot be moved.,Этот ресурс нельзя перемещать.
+This resource cannot be reserved across different days.,Этот ресурс можно бронировать только в пределах одного дня.
+This resource does not allow booking for others.,Этот ресурс нельзя бронировать для других пользователей.
+This resource does not allow recurring bookings.,Для этого ресурса не поддерживаются серии бронирований.
+This resource type does not support assignments.,Этот тип ресурса нельзя закреплять.
+This waiting list offer has expired.,Срок предложения из очереди истёк.
+Thursday,Четверг,Dinext Booking
+Ticket,Обращение,Dinext Booking
+Timezone,Часовой пояс,Dinext Booking
+To Date,Дата окончания,Dinext Booking
+Tools,Инструменты,Dinext Booking
+Transfer,Передача,Dinext Booking
+Transfer and relocation require equipment handover.,Для передачи и перемещения включите выдачу оборудования.
+Tuesday,Вторник,Dinext Booking
+Unavailable,Недоступно,Dinext Booking
+Undo,Отменить действие,Dinext Booking
+Unknown booking policy setting.,Неизвестная настройка политики бронирования.
+UOM,Единица измерения,Dinext Booking
+Upload a valid background before publishing.,Загрузите корректную подложку перед публикацией.
+Upload background,Загрузить подложку
+Upload Limit Mb,Лимит загрузки в МБ
+Use a booking operation to change custody or QR details.,Для изменения получателя или QR-кода используйте операцию бронирования.
+Use a booking operation to change this record.,Для изменения записи используйте операцию бронирования.
+Use a local calendar date for the recurrence end.,Укажите локальную календарную дату окончания серии.
+Use pickup location,Получить в пункте выдачи
+Use the booking to change this calendar event.,Измените календарное событие из связанной брони.
+Use the Dinext approval task to decide this request.,Примите решение в задаче согласования Dinext.
+User,Пользователь,Dinext Booking
+User Group,Группа пользователей,Dinext Booking
+Utilization map,Карта загрузки
+Valid From,Действует с,Dinext Booking
+Valid Until,Действует до
+Value,Значение,Dinext Booking
+Value Type,Тип значения
+Values,Значения
+Version,Версия,Dinext Booking
+Version Number,Номер версии,Dinext Booking
+View,Просматривать,Dinext Booking
+View Occupants,Видеть имена пользователей
+View Reports,Просматривать отчёты
+View resource bookings,Просмотреть брони ресурса
+Visible,Видимый
+Waiting,В очереди,Dinext Booking
+Waiting list,Очередь ожидания
+Waiting List,Очередь ожидания
+Waitlist,Очередь ожидания
+Waitlist Offer,Предложение из очереди
+waitlist_enabled,Разрешить очередь ожидания
+Wednesday,Среда,Dinext Booking
+Weekday,День недели,Dinext Booking
+Weekly,Еженедельно,Dinext Booking
+Width,Ширина,Dinext Booking
+Workflow State,Состояние согласования,Dinext Booking
+X,X,Dinext Booking
+Y,Y,Dinext Booking
+Yes,Да,Dinext Booking
+You cannot approve your own request.,Нельзя согласовать собственную заявку.
+You cannot record attendance for this booking.,Вы не можете зарегистрировать прибытие для этой брони.
+You do not have access to this operation or location.,У вас нет доступа к этой операции или локации.
+You do not have permission to create a calendar event.,У вас нет права создавать событие календаря.
+You do not have permission to manage this booking.,У вас нет права управлять этой бронью.
+You have no bookings to show.,У вас нет бронирований.
+You have no issued equipment.,У вас нет выданного оборудования.
+You have no waiting list entries.,В очереди нет ваших заявок.
+You no longer have access to this booking.,Ваш доступ к этой брони прекращён.
+Your booking changed.,Ваша бронь изменилась.
+Your booking hold expired.,Время удержания вашей брони истекло.
+Your booking request was rejected.,Ваша заявка на бронирование отклонена.
+Your booking was cancelled.,Ваша бронь отменена.
+Your booking was confirmed.,Ваша бронь подтверждена.
+Your booking was moved.,Ваша бронь перенесена.
+Your reservation starts soon.,Скоро начнётся ваша бронь.
+Zone,Зона
+Zoom in,Увеличить масштаб,Dinext Booking
+Zoom out,Уменьшить масштаб,Dinext Booking
+There is no pending move to withdraw.,Нет ожидающего согласования переноса.
+The pending move was withdrawn.,Заявка на перенос отозвана.
+Withdraw pending move,Отозвать заявку на перенос
+Offered Start,Предложенное время начала
+Change occurrences,Изменить повторы
+This occurrence,Только этот повтор
+This and future occurrences,Этот и последующие повторы
+All future occurrences,Все будущие повторы
+Extend booking,Продлить бронь
+New end time,Новое время окончания
+The booking was extended.,Бронь продлена.
+Effective End,Действующее время окончания
+Extend,Продление
+Extended,Продлена
+Extends Booking Position,Продлеваемая позиция брони
+The booking changed. Refresh it before extending.,Бронь изменилась. Обновите её перед продлением.
+Your booking was extended.,Ваша бронь продлена.
+Withdraw pending extension,Отозвать заявку на продление
+The extension is waiting for approval.,Продление ожидает согласования.
+The pending extension was withdrawn.,Заявка на продление отозвана.
+Find an available resource or open your bookings.,Найдите свободный ресурс или откройте свои брони.
+Review usage and operate resource reservations.,Проверьте загрузку и управляйте бронированиями.
+The resource is being updated. Try again.,Ресурс обновляется. Повторите попытку.
+Enable QR for this resource type.,Включите QR-коды для этого типа ресурса.
+Open resource QR,Открыть QR-код ресурса
+Open for booking,Открыть для бронирования
+Withdraw release,Отозвать освобождение
+You have no assigned resources.,За вами не закреплены ресурсы.
+Without end date,Без даты окончания
+The assigned resource is open for booking.,Закреплённый ресурс открыт для бронирования.
+reminder_minutes,Напоминание за указанное число минут
+Download CSV,Скачать CSV
+Return damaged,Вернуть с повреждением
+Recipient user ID,Учётная запись получателя
+Destination location ID,Код локации назначения
+Replace the unavailable resource,Заменить недоступный ресурс

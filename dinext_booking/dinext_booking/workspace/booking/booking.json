@@ -1,0 +1,35 @@
+{
+  "doctype": "Workspace",
+  "name": "Booking",
+  "title": "Booking",
+  "label": "Booking",
+  "module": "Dinext Booking",
+  "public": 1,
+  "icon": "calendar",
+  "sequence_id": 86,
+  "content": "[{\"id\":\"booking-booking-0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resource Booking\",\"col\":4}},{\"id\":\"booking-booking-1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"My Bookings\",\"col\":4}},{\"id\":\"booking-booking-2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Waiting List\",\"col\":4}}]",
+  "shortcuts": [
+    {
+      "label": "Resource Booking",
+      "type": "Page",
+      "link_to": "resource-booking",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "My Bookings",
+      "type": "URL",
+      "url": "/booking/my",
+      "doc_view": "List",
+      "color": "Blue"
+    },
+    {
+      "label": "Waiting List",
+      "type": "URL",
+      "url": "/booking/waitlist",
+      "doc_view": "List",
+      "color": "Blue"
+    }
+  ],
+  "roles": []
+}

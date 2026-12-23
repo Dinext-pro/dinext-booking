@@ -1,0 +1,23 @@
+{
+  "doctype": "DocType",
+  "name": "DN Resource Capability",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "capability",
+      "fieldtype": "Select",
+      "label": "Capability",
+      "options": "Map\nCapacity\nFeatures\nAssignment\nRecurrence\nGroup Booking\nWaitlist\nCheck In\nQR\nHandover\nTransfer\nRelocation\nAsset\nCalendar\nCompanions\nMaintenance\nProject",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "capability"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}

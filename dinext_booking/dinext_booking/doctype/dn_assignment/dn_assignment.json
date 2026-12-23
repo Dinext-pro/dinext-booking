@@ -1,0 +1,57 @@
+{
+  "doctype": "DocType",
+  "name": "DN Assignment",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "resource",
+      "fieldtype": "Link",
+      "label": "Resource",
+      "options": "DN Resource",
+      "reqd": 1
+    },
+    {
+      "fieldname": "beneficiary",
+      "fieldtype": "Link",
+      "label": "Beneficiary",
+      "options": "User"
+    },
+    {
+      "fieldname": "user_group",
+      "fieldtype": "Link",
+      "label": "User Group",
+      "options": "User Group"
+    },
+    {
+      "fieldname": "valid_from",
+      "fieldtype": "Datetime",
+      "label": "Valid From",
+      "reqd": 1
+    },
+    {
+      "fieldname": "valid_until",
+      "fieldtype": "Datetime",
+      "label": "Valid Until"
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    }
+  ],
+  "field_order": [
+    "resource",
+    "beneficiary",
+    "user_group",
+    "valid_from",
+    "valid_until",
+    "enabled"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

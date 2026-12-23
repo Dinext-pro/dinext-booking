@@ -1,0 +1,52 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Notification Rule",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "fields": [
+    {
+      "fieldname": "event",
+      "fieldtype": "Select",
+      "label": "Event",
+      "reqd": 1,
+      "options": "Confirmed\nRescheduled\nExtended\nCancelled\nRejected\nExpired\nReminder\nNo Show\nWaitlist Offer\nEquipment Overdue\nLocation Closed\nAccess Review"
+    },
+    {
+      "fieldname": "channel",
+      "fieldtype": "Select",
+      "label": "Channel",
+      "reqd": 1,
+      "options": "Desk\nEmail\nRaven"
+    },
+    {
+      "fieldname": "email_template",
+      "fieldtype": "Link",
+      "label": "Email Template",
+      "options": "Email Template",
+      "depends_on": "eval:doc.channel=='Email'"
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    }
+  ],
+  "field_order": [
+    "event",
+    "channel",
+    "email_template",
+    "enabled"
+  ],
+  "permissions": [
+    {
+      "role": "Booking Administrator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1
+    }
+  ],
+  "track_changes": 1
+}

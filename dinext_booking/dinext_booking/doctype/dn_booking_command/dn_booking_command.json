@@ -1,0 +1,46 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Command",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "actor",
+      "fieldtype": "Link",
+      "label": "Actor",
+      "options": "User"
+    },
+    {
+      "fieldname": "request_id",
+      "fieldtype": "Data",
+      "label": "Request ID"
+    },
+    {
+      "fieldname": "operation",
+      "fieldtype": "Data",
+      "label": "Operation"
+    },
+    {
+      "fieldname": "digest",
+      "fieldtype": "Data",
+      "label": "Digest"
+    },
+    {
+      "fieldname": "result",
+      "fieldtype": "JSON",
+      "label": "Result"
+    }
+  ],
+  "field_order": [
+    "actor",
+    "request_id",
+    "operation",
+    "digest",
+    "result"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "Prompt"
+}

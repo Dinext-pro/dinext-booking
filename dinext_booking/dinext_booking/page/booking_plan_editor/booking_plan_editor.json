@@ -1,0 +1,10 @@
+{
+  "doctype": "Page",
+  "name": "booking-plan-editor",
+  "page_name": "booking-plan-editor",
+  "module": "Dinext Booking",
+  "standard": "Yes",
+  "title": "Booking Plan Editor",
+  "system_page": 0,
+  "roles": []
+}
