@@ -16,7 +16,32 @@ from dinext_booking.tests.integration_fixtures import make_event, make_project, 
 
 @whitelist_for_tests(methods=["POST"])
 def seed():
+    try:
+        return _seed()
+    except Exception:
+        frappe.db.rollback()
+        raise
+
+
+def _seed():
     fixture = ui_test_helpers.seed()
+    editor = frappe.get_doc("User", fixture["editor"])
+    roles = []
+    if not frappe.has_permission("Page", "read", user=editor.name):
+        roles.append("System Manager")
+    if not any(frappe.has_permission("Event", kind, user=editor.name, ignore_share_permissions=True)
+               for kind in ("write", "create")):
+        # Event can be hidden from native Desk routing for users with read-only permissions.
+        event_role = next((
+            row.role for row in frappe.get_meta("Event").permissions
+            if not row.permlevel and row.read and (row.write or row.create)
+            and frappe.db.exists("Role", {"name": row.role, "disabled": 0})
+        ), None)
+        if not event_role:
+            frappe.throw("Native Event permissions are required for this browser fixture.")
+        roles.append(event_role)
+    if roles:
+        editor.add_roles(*roles)
     location = fixture["location"]
     room = make_resource(location, capabilities=("Calendar", "Group Booking"))
     conflict = make_resource(location, category=room.resource_type)
@@ -35,10 +60,14 @@ def seed():
             set_name=code("Meeting Notes"),
         )
         frappe.share.add("Meeting Notes", notes.name, fixture["editor"], read=1)
+    meeting = make_event(start, end)
+    move_meeting = make_event(start, end)
+    for event in (meeting, move_meeting):
+        frappe.share.add("Event", event.name, fixture["editor"], read=1, write=1)
     try:
         frappe.set_user(fixture["editor"])
-        meeting = make_event(start, end)
-        move_meeting = make_event(start, end)
+        if "Event" not in frappe.get_user().get_can_read():
+            frappe.throw("The synthetic editor cannot open the native Event route.")
         with (patch("frappe.enqueue"), patch.object(notifications, "channels", return_value=[])):
             linked = reservations.create(request(conflict.name, start=start, end=end, event=move_meeting.name),
                                          token())["bookings"][0]
@@ -89,7 +118,9 @@ def cleanup(data):
         event = frappe.db.get_value("Event", name, ["subject", "owner"], as_dict=True)
         if not event:
             continue
-        if not event.subject.startswith("_Test Booking Event ") or event.owner != fixture["editor"]:
+        if not event.subject.startswith("_Test Booking Event ") or event.owner != "Administrator" or not frappe.db.exists(
+            "DocShare", {"share_doctype": "Event", "share_name": name, "user": fixture["editor"]},
+        ):
             frappe.throw("The event does not belong to the synthetic booking fixture.", frappe.PermissionError)
         events.append(name)
 

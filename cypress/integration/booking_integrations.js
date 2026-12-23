@@ -74,13 +74,13 @@ it("AT-10 checks every submitted recipient before booking any position", () => {
     cy.login(data.fixture.editor, data.fixture.password);
     const route = "/app/resource-booking" + (data.project ? "?project=" + encodeURIComponent(data.project) : "");
     visitSearch(route);
-    if (data.project) {
-        cy.get("#dn-team option").should("have.length", 2);
-        cy.get("#dn-team option").filter((_, node) => node.value === data.fixture.restricted).should("have.length", 1);
-    }
     for (const room of data.team_rooms) {
         selectResource(room);
         cy.get('[data-cy="booking-add"]').click();
+    }
+    if (data.project) {
+        cy.get("#dn-team option").should("have.length", 2);
+        cy.get("#dn-team option").filter((_, node) => node.value === data.fixture.restricted).should("have.length", 1);
     }
     cy.get('.dn-bundle input[type="email"]').eq(0).type(data.fixture.portal);
     cy.get('.dn-bundle input[type="email"]').eq(1).type(data.fixture.restricted);

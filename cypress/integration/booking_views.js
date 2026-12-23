@@ -343,12 +343,14 @@ it("CFG-06 shows a configurable characteristic with its unit and matches its typ
     feature().type("2.5");
     cy.get(SHAPES).should("have.length", 5).first().click();
     cy.get(".dn-features").should("contain", data.feature_label).and("contain", "2.5 " + data.feature_uom);
-    cy.call(API + "resources.search", {location: data.location, features: {[data.feature]: 2.5}})
-        .its("body.message.resources").should(resources => {
-            expect(resources).to.have.length(5);
-            const first = resources.find(resource => resource.id === data.resource);
-            expect(first.features[0]).to.include({id: data.feature, value: 2.5, uom: data.feature_uom});
-        });
+    const features = JSON.stringify({[data.feature]: 2.5});
+    cy.call(API + "resources.search", {location: data.location, features}).then(({status, body}) => {
+        expect(status).to.eq(200);
+        const resources = body.message.resources;
+        expect(resources).to.have.length(5);
+        const first = resources.find(resource => resource.id === data.resource);
+        expect(first.features[0]).to.include({id: data.feature, value: 2.5, uom: data.feature_uom});
+    });
 });
 
 it("CFG-08 displays the effective values and the sources of building and resource overrides", () => {
