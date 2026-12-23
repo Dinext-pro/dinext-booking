@@ -17,7 +17,7 @@ def cases_for(name):
     return {f"{prefix}-{number}" for prefix, number in CASE_ID.findall(name)}
 
 
-def read_evidence(directory, malformed):
+def read_evidence(directory, malformed, failed_tests):
     for path in sorted(directory.glob("*.xml")):
         try:
             tree = ElementTree.parse(path)
@@ -30,6 +30,7 @@ def read_evidence(directory, malformed):
             status = "passed"
             if case.find("error") is not None or case.find("failure") is not None:
                 status = "failed"
+                failed_tests.append(f"{path.name} · {location} · {name}")
             elif case.find("skipped") is not None:
                 status = "skipped"
             for case_id in cases_for(name):
@@ -45,8 +46,9 @@ def report(inputs, output, required):
     matrix = json.loads((ROOT / "tests/acceptance/matrix.json").read_text())
     evidence = defaultdict(list)
     malformed = []
+    failed_tests = []
     for directory in inputs:
-        for case_id, status, detail in read_evidence(directory, malformed):
+        for case_id, status, detail in read_evidence(directory, malformed, failed_tests):
             if case_id in matrix:
                 evidence[case_id].append({"status": status, "source": detail})
 
@@ -58,7 +60,8 @@ def report(inputs, output, required):
         cases[case_id] = {"title": title, "status": status, "evidence": observations}
     counts = Counter(case["status"] for case in cases.values())
     output.mkdir(parents=True, exist_ok=True)
-    results = {"total": len(cases), "counts": dict(counts), "cases": cases, "unreadable_evidence": malformed}
+    results = {"total": len(cases), "counts": dict(counts), "cases": cases,
+               "unreadable_evidence": malformed, "failed_tests": failed_tests}
     (output / "acceptance-matrix.json").write_text(
         json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -77,7 +80,9 @@ def report(inputs, output, required):
         print(*malformed, sep="\n", file=sys.stderr)
     if failed:
         print("Incomplete required scenarios:", ", ".join(failed))
-    return int(bool(failed or malformed))
+    if failed_tests:
+        print(f"{len(failed_tests)} executed tests reported errors or failures.")
+    return int(bool(failed or malformed or failed_tests))
 
 
 if __name__ == "__main__":

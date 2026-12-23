@@ -263,7 +263,7 @@ class TestConcurrentBooking(FrappeTestCase):
         approver = self.user("Booking Approver", operations=("View", "Approve"))
         check_in = make_policy(requires_check_in=True, allow_cross_day=True).name
         self.policies.append(check_in)
-        resource = self.resource(policy=check_in)
+        resource = self.resource(policy=check_in, capabilities=("Map", "Check In"))
         review_policy = self.review_policy(approver, requires_check_in=True)
         clock = now()
         start = clock.replace(minute=clock.minute // 15 * 15, second=0, microsecond=0)
