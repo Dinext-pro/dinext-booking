@@ -68,6 +68,28 @@ it("VIEW-05 opens the same reservation flow on a phone-sized screen",()=>{
     cy.get(".dn-details h2").should("be.visible");
 });
 
+it("VISIT-07 extends a future confirmed reservation from My bookings",()=>{
+    cy.login(data.portal,data.password);
+    visitBooking();
+    const fourHours=4*60*60*1000;
+    const start=new Date(Date.parse(data.starts_at)+fourHours);
+    const end=new Date(Date.parse(data.ends_at)+fourHours);
+    const extended=new Date(end.getTime()+30*60*1000).toISOString();
+    cy.call(API+"bookings.create",{
+        data:{timezone:"UTC",starts_at:start.toISOString(),ends_at:end.toISOString(),items:[{resource:data.resource}]},
+        request_id:crypto.randomUUID(),
+    },"POST").its("body.message.bookings.0").then(booking=>{
+        cy.visit("/booking/reservation/"+booking);
+        cy.get(".dn-record").within(()=>{
+            cy.contains("button","Extend booking").click();
+            cy.get('input[type="datetime-local"]').clear().type(extended.slice(0,16));
+            cy.get("form").contains("button","Extend booking").click();
+        });
+        cy.contains('[role="status"]',"The booking was extended.").should("be.visible");
+        cy.call(API+"bookings.get",{booking}).its("body.message.ends_at").should("eq",extended.replace(".000",""));
+    });
+});
+
 it("AT-20 publishes a replacement plan and preserves the existing reservation",()=>{
     cy.login(data.portal,data.password);
     visitBooking();

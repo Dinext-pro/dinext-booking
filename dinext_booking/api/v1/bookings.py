@@ -4,7 +4,7 @@ from frappe.utils import cint
 
 from dinext_booking import attendance, reservations
 from dinext_booking.access import Access
-from dinext_booking.core import actor, command, fail, from_input, iso, json_value
+from dinext_booking.core import actor, command, fail, from_input, iso, json_value, now
 from dinext_booking.reservations import version_items
 
 
@@ -18,8 +18,12 @@ def _view(user, booking, items):
         )
     version_id = booking.active_version or booking.proposed_version
     version = frappe.get_doc("DN Booking Version", version_id) if version_id else None
+    can_extend = bool(organizer and booking.active_version and not booking.proposed_version and version
+                      and version.starts_at > now() and items and
+                      all(i.status == "Confirmed" and json_value(i.policy_snapshot).get("allow_extend") for i in items))
     return {"booking": booking.name, "status": booking.status, "series": booking.series,
             "own": organizer, "has_move": bool(booking.active_version and booking.proposed_version),
+            "can_extend": can_extend,
             "starts_at": iso(version.starts_at) if version else None, "ends_at": iso(version.ends_at) if version else None,
             "timezone": version.timezone if version else None, "participant_count": version.participant_count if version else 0,
             "purpose": version.purpose if version and organizer else None,

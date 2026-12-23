@@ -143,6 +143,13 @@
               </li>
             </ol>
           </template>
+          <label v-if="editingSeries">{{ __("Change occurrences") }}
+            <select v-model="editScope">
+              <option value="one">{{ __("This occurrence") }}</option>
+              <option value="future">{{ __("This and future occurrences") }}</option>
+              <option value="all">{{ __("All future occurrences") }}</option>
+            </select>
+          </label>
           <button class="dn-primary" :disabled="busy" data-cy="booking-confirm" type="submit">{{ editing ? __("Submit move") : __("Confirm booking") }}</button>
         </form>
       </aside>
@@ -164,11 +171,17 @@
       </li></ul>
       <div v-if="b.own && ['Confirmed','Pending Approval','In Use','Partially Completed'].includes(b.status)" class="dn-pills">
         <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)">{{ __("Move booking") }}</button>
+        <button type="button" v-if="b.can_extend" @click="openExtension(b)">{{ __("Extend booking") }}</button>
         <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking)">{{ __("Withdraw pending move") }}</button>
         <button type="button" @click="cancel(b.booking,0)">{{ __("Cancel booking") }}</button>
         <button type="button" v-if="b.event" @click="cancel(b.booking,1)">{{ __("Release resources and keep meeting") }}</button>
         <button type="button" v-if="b.series" @click="cancelSeries(b.booking)">{{ __("Cancel this and future occurrences") }}</button>
       </div>
+      <form v-if="extending===b.booking" class="dn-pills" @submit.prevent="extend(b.booking)">
+        <label>{{ __("New end time") }}<input type="datetime-local" v-model="extendTo" required></label>
+        <button type="submit" :disabled="busy">{{ __("Extend booking") }}</button>
+        <button type="button" @click="extending=''">{{ __("Cancel") }}</button>
+      </form>
     </article>
   </section>
 
@@ -246,6 +259,7 @@ const assignments = ref<any[]>([]), releaseStart = ref(""), releaseEnd = ref("")
 const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string>>({});
 const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
 const location = ref(""), category = ref(""), purpose = ref(""), originLabel = ref(""), editing = ref("");
+const editingSeries = ref(""), editScope = ref("one"), extending = ref(""), extendTo = ref("");
 const zone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone), start = ref(""), end = ref("");
 const displayStart = ref(""), displayEnd = ref(""), error = ref(""), notice = ref(""), search = ref("");
 const incidentText = ref(""), incidentOpen = ref(false), createEvent = ref(false), calendarEnabled = ref(false), coordinator = ref(false);
@@ -366,10 +380,12 @@ async function submit(){
     const data=payload();
     await run(async()=>{
         if(repeat.value && !occurrences.value.length){throw new Error(__("Preview the series before confirming."));}
-        const endpoint=editing.value ? "bookings.reschedule" : repeat.value ? "series.create" : "bookings.create";
+        const endpoint=editingSeries.value ? "series.update" : editing.value ? "bookings.reschedule" :
+            repeat.value ? "series.create" : "bookings.create";
         const result=await post(endpoint,{data,booking:editing.value||undefined,rule:repeat.value?recurrenceRule():undefined,
+            mode:editingSeries.value ? editScope.value : undefined,
             exceptions:excluded.value,skip_holidays:Number(skipHolidays.value),request_id:requestId()});
-        bundle.value=[]; editing.value="";repeat.value="";occurrences.value=[];excluded.value=[];
+        bundle.value=[];editing.value="";editingSeries.value="";repeat.value="";occurrences.value=[];excluded.value=[];
         view.value="my";await reloadTab();
         notice.value=result.status==="Pending Approval"?__("The booking is waiting for approval."):__("The booking is confirmed.");
     });
@@ -395,7 +411,8 @@ async function reportIncident(){await run(async()=>{
     incidentText.value="";incidentOpen.value=false;
 },__("The problem was recorded."));}
 async function edit(b:any){await run(async()=>{
-    editing.value=b.booking;purpose.value=b.purpose||"";participantCount.value=b.participant_count||0;
+    editing.value=b.booking;editingSeries.value=b.series||"";editScope.value="one";repeat.value="";
+    purpose.value=b.purpose||"";participantCount.value=b.participant_count||0;
     if(b.items[0]?.location)location.value=b.items[0].location;
     const locationZone=locations.value.find(l=>l.id===location.value)?.timezone || zone.value;
     start.value=datetimeParts(b.starts_at,locationZone);end.value=datetimeParts(b.ends_at,locationZone);
@@ -403,6 +420,18 @@ async function edit(b:any){await run(async()=>{
         beneficiary:i.beneficiary,destination:i.destination,choices:resources.value.find(r=>r.id===i.resource)?.capabilities||[]}));
     view.value="map";
 });}
+function openExtension(booking:any){
+    extending.value=booking.booking;
+    extendTo.value=datetimeParts(booking.ends_at,booking.timezone || zone.value);
+}
+async function extend(booking:string){
+    await run(async()=>{
+        const result=await post("bookings.extend",{booking,ends_at:extendTo.value,request_id:requestId()});
+        extending.value="";
+        await reloadTab();
+        notice.value=result.status==="Pending Approval"?__("The booking is waiting for approval."):__("The booking was extended.");
+    });
+}
 async function withdrawMove(booking:string){
     await run(async()=>{
         await post("bookings.withdraw_move",{booking,request_id:requestId()});

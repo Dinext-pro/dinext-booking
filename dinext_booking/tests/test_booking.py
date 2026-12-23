@@ -145,6 +145,19 @@ class BookingTestCase(FrappeTestCase):
         self.assertEqual(displaced["bookings"], placed["bookings"])
         self.assertCountEqual(rows, ["Confirmed", "Cancelled"])
 
+    def test_VISIT_07_extend_preserves_the_existing_interval_on_conflict(self):
+        start, end = self.slot
+        first = self.place(self.alpha.name, self.desk.name)["bookings"][0]
+        self.place(self.beta.name, self.desk.name, start=end + timedelta(minutes=30), end=end + timedelta(hours=2))
+        frappe.set_user(self.alpha.name)
+        self.assertTrue(bookings.get(first)["can_extend"])
+        acceptable = end + timedelta(minutes=30)
+        booked = bookings.extend(first, iso(acceptable), frappe.generate_hash(length=22))
+        self.assertEqual(booked["status"], "Confirmed")
+        with self.assertRaises(Conflict):
+            bookings.extend(first, iso(end + timedelta(hours=1)), frappe.generate_hash(length=22))
+        self.assertEqual(bookings.get(first)["ends_at"], iso(acceptable))
+
     def test_SERIES_01_and_SERIES_06_bounded_series(self):
         frappe.set_user(self.alpha.name)
         result = recurrence.create(self.alpha.name, frappe.generate_hash(length=22), request(self.desk.name),
