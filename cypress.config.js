@@ -15,7 +15,7 @@ module.exports = {
     e2e: {
         specPattern: "cypress/integration/**/*.js",
         setupNodeEvents(on, config) {
-            if (!config.env.desktopSmoke) config.excludeSpecPattern = ["cypress/integration/booking_desktop.js"];
+            if (!config.env?.desktopSmoke) config.excludeSpecPattern = ["cypress/integration/booking_desktop.js"];
             const site = process.env.FRAPPE_SITE || "localhost";
             const bench = process.env.FRAPPE_BENCH || path.resolve(__dirname,"../..");
             const run = (name, args) => {

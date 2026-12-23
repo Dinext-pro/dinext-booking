@@ -106,17 +106,22 @@ def cleanup(data):
             frappe.throw("The worker does not belong to the synthetic booking fixture.", frappe.PermissionError)
     notes = data.get("notes")
     booking = data.get("project_booking")
+    meeting_link = False
     if notes:
         if not notes.startswith("_Test Booking Meeting Notes ") or not frappe.db.exists(
             "Meeting Notes", {"name": notes, "project": project},
         ):
             frappe.throw("These notes do not belong to the synthetic booking fixture.", frappe.PermissionError)
-        if booking and frappe.db.exists("DN Booking", {"name": booking, "organizer": fixture["editor"], "project": project}):
-            frappe.db.delete("DN Booking Meeting Link", {"booking": booking, "meeting_notes": notes})
-        frappe.delete_doc("Meeting Notes", notes, ignore_permissions=True)
+        meeting_link = booking and frappe.db.exists(
+            "DN Booking", {"name": booking, "organizer": fixture["editor"], "project": project},
+        )
     ui_test_helpers.cleanup(fixture)
     if frappe.db.exists("DN Booking Location", location):
         frappe.throw("The synthetic booking fixture could not be removed.")
+    if meeting_link:
+        frappe.db.delete("DN Booking Meeting Link", {"booking": booking, "meeting_notes": notes})
+    if notes:
+        frappe.delete_doc("Meeting Notes", notes, ignore_permissions=True)
     frappe.db.delete("DN Resource Incident", {"resource": fixture["resource"], "reported_by": ("in", users)})
     for name in events:
         if frappe.db.exists("Event", name):

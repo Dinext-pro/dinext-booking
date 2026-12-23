@@ -57,7 +57,8 @@ WSGI
 workers=$(nproc)
 if (( workers > 4 )); then workers=4; fi
 printf 'Gunicorn workers: %s\nThreads per worker: 4\n' "$workers" > "$artifacts/performance-runtime.txt"
-SITES_PATH="$PWD/sites" env/bin/gunicorn --pythonpath "$RUNNER_TEMP" --bind 127.0.0.1:8000 \
+SITES_PATH="$PWD/sites" env/bin/gunicorn --chdir "$PWD/sites" --pythonpath "$RUNNER_TEMP" \
+  --bind 127.0.0.1:8000 \
   --workers "$workers" --threads 4 --worker-class gthread --keep-alive 2 --timeout 120 \
   booking_wsgi:application > "$artifacts/web.log" 2>&1 &
 web_pid=$!

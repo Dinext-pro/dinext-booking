@@ -188,6 +188,10 @@ it("VIEW-06 exposes a keyboard target and readable state for each mapped resourc
 });
 
 it("VIEW-07 changes Desk theme in place and renders the same controls in English and Russian", () => {
+    // Changing the Desk theme can defer a Chromium layout notification to the next frame.
+    cy.on("uncaught:exception", error => {
+        if (error.message === "ResizeObserver loop completed with undelivered notifications.") return false;
+    });
     cy.login(data.analyst, data.password);
     page("/app/resource-booking");
     cy.contains(".dn-booking h1", "Resource booking").should("be.visible");
