@@ -6,8 +6,8 @@ from dinext_booking.i18n import _
 
 from dinext_booking import availability as av
 from dinext_booking.access import Access
-from dinext_booking.catalog import project_resource, visible_resources
-from dinext_booking.core import actor, fail, from_input, iso, json_value, now
+from dinext_booking.catalog import capabilities, project_resource, visible_resources
+from dinext_booking.core import actor, fail, from_input, iso, json_value
 from dinext_booking.policies import check_window, effective, location_timezone
 
 
@@ -74,26 +74,55 @@ def suggest_group(location: str, starts_at: str, ends_at: str, users, resource_t
     scope = Access(actor())
     scope.require("Book for Others", location)
     users = json_value(users, expected=list)
-    if len(users) != len(set(users)) or not 0 < len(users) <= 100:
+    if not 0 < len(users) <= 100 or any(not isinstance(user, str) or not user for user in users):
+        frappe.throw(_("Choose a valid set of distinct recipients."))
+    if len(users) != len(set(users)):
         frappe.throw(_("Choose a valid set of distinct recipients."))
     dest = get(location, starts_at, ends_at, resource_type)
     ids = {r["id"] for r in dest["resources"] if r["state"] == "free"}
     resources = {r.name: r for r in visible_resources(scope, location, resource_type) if r.name in ids}
     plan = published(scope, location) or {}
     shapes = {r["resource"]: r for r in plan.get("objects", []) if r.get("resource")}
-    choices = []
+    group_ok = {name for name, doc in resources.items()
+                if "Group Booking" in capabilities(doc.resource_type) and effective(doc)["allow_group"]}
+    eligible = {}
     for member in users:
-        other = Access(member)
-        eligible = [n for n, doc in resources.items() if other.can("View", doc.booking_location, doc) and other.can("Book", doc.booking_location, doc)]
-        if not eligible:
+        if not frappe.db.get_value("User", member, "enabled"):
             return []
-        origin = shapes.get(choices[0]["resource"], {}) if choices else {}
-        def position(n):
-            shape = shapes.get(n, {})
-            return (shape.get("zone") != origin.get("zone"), math.hypot(
-                (shape.get("x") or 0) - (origin.get("x") or 0), (shape.get("y") or 0) - (origin.get("y") or 0)
-            ), n)
-        chosen = min(eligible, key=position)
-        choices.append({"resource": chosen, "beneficiary": member})
-        del resources[chosen]
-    return choices
+        other = Access(member)
+        operation = "Book" if member == scope.user else "Book for Others"
+        eligible[member] = [name for name, doc in resources.items() if (
+            (member == scope.user or name in group_ok)
+            and scope.can(operation, doc.booking_location, doc)
+            and other.can("View", doc.booking_location, doc)
+            and other.can("Book", doc.booking_location, doc)
+        )]
+        if not eligible[member]:
+            return []
+    anchor = min(users, key=lambda member: len(eligible[member]))
+    origin = shapes.get(eligible[anchor][0], {})
+
+    def distance(name):
+        shape = shapes.get(name, {})
+        return (not shape or shape.get("layer_key") != origin.get("layer_key"), math.hypot(
+            (shape.get("x") or 0) - (origin.get("x") or 0), (shape.get("y") or 0) - (origin.get("y") or 0)
+        ), name)
+
+    for options in eligible.values():
+        options.sort(key=distance)
+    holders = {}
+
+    def assign(member, searched):
+        for name in eligible[member]:
+            if name in searched:
+                continue
+            searched.add(name)
+            if name not in holders or assign(holders[name], searched):
+                holders[name] = member
+                return True
+        return False
+
+    if any(not assign(member, set()) for member in sorted(users, key=lambda member: len(eligible[member]))):
+        return []
+    assignments = {member: name for name, member in holders.items()}
+    return [{"resource": assignments[member], "beneficiary": member} for member in users]

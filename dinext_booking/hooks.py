@@ -8,7 +8,7 @@ required_apps = ["frappe", "erpnext", "dinext_common"]
 
 before_install = "dinext_booking.install.before_install"
 after_install = "dinext_booking.install.after_install"
-after_migrate = ["dinext_booking.install.ensure_indexes"]
+after_migrate = ["dinext_booking.install.ensure_indexes", "dinext_booking.approvals.install_workflow"]
 add_to_apps_screen = [
     {
         "name": "dinext_booking",

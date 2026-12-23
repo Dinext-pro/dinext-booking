@@ -1,5 +1,7 @@
 """Use Dinext Common approval sources and its workflow transaction."""
 
+from uuid import uuid4
+
 import frappe
 from dinext_booking.i18n import _
 from frappe.model.workflow import get_workflow_name
@@ -19,11 +21,21 @@ CLOSED = "Booking Approval Closed"
 
 
 def install_workflow():
-    if frappe.db.exists("Workflow", {"document_type": DOCTYPE}):
-        return
-    required = ("custom_approver_source", "custom_approver_provider", "custom_parallel_approval_policy")
+    required = ("custom_approver_source", "custom_approver_provider", "custom_parallel_approval_policy",
+                "custom_transition_uuid")
     meta = frappe.get_meta("Workflow Transition")
     if not all(meta.has_field(field) for field in required):
+        return
+    if frappe.db.exists("Workflow", {"document_type": DOCTYPE}):
+        if frappe.db.exists("Workflow", {"name": WORKFLOW, "document_type": DOCTYPE}):
+            workflow = frappe.get_doc("Workflow", WORKFLOW)
+            missing = [row for row in workflow.transitions if row.custom_approver_provider == PROVIDER
+                       and not row.custom_transition_uuid]
+            for transition in missing:
+                transition.custom_transition_uuid = str(uuid4())
+            if missing:
+                workflow.save(ignore_permissions=True)
+                frappe.clear_cache(doctype=DOCTYPE)
         return
     for name, style in ((WAITING, "Warning"), (APPROVED, "Success"), (REJECTED, "Danger"), (CLOSED, "Inverse")):
         if not frappe.db.exists("Workflow State", name):
@@ -38,6 +50,7 @@ def install_workflow():
             )
         transitions.append({"state": WAITING, "action": action, "next_state": end_state,
                             "allowed": "Booking Approver", "allow_self_approval": 0,
+                            "custom_transition_uuid": str(uuid4()),
                             "custom_parallel_approval_policy": "Any", "custom_approver_source": "Registered Source",
                             "custom_approver_provider": PROVIDER, "custom_comment_is_required": int(end_state == REJECTED)})
     workflow = frappe.get_doc({

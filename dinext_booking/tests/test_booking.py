@@ -87,6 +87,25 @@ class BookingTestCase(FrappeTestCase):
             reservations.create(request(self.desk.name, items=[{"resource": self.desk.name, "beneficiary": no_scope.name}]),
                                 frappe.generate_hash(length=22))
 
+    def test_SERIES_07_group_suggestion_keeps_the_only_eligible_place(self):
+        flexible = self.alpha.name
+        constrained = make_user("Booking User").name
+        coordinator = make_user("Booking Coordinator").name
+        first = make_resource(self.dom.name, capabilities=("Map", "Group Booking"))
+        second = make_resource(self.dom.name, category=first.resource_type)
+        limited, alternative = sorted((first.name, second.name))
+        for operation in ("View", "Book"):
+            insert("DN Booking Grant", subject_type="User", subject=constrained, booking_location=self.dom.name,
+                   operation=operation, resource=limited, effect="Allow", enabled=1)
+        grant(coordinator, self.dom.name, "View", "Book for Others")
+        frappe.set_user(coordinator)
+        suggestions = availability.suggest_group(self.dom.name, iso(self.slot[0]), iso(self.slot[1]),
+                                                 [flexible, constrained], first.resource_type)
+        self.assertEqual(suggestions, [{"resource": alternative, "beneficiary": flexible},
+                                       {"resource": limited, "beneficiary": constrained}])
+        result = reservations.create(request(first.name, items=suggestions), frappe.generate_hash(length=22))
+        self.assertEqual(result["status"], "Confirmed")
+
     def test_TIME_04_TIME_09_buffers_and_reversed(self):
         doc = make_resource(self.dom.name, policy=make_policy(buffer_after=15).name)
         self.place(self.alpha.name, doc.name)
