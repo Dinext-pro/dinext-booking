@@ -42,3 +42,8 @@ curl -fsS --max-time 3 http://localhost:8000/api/method/ping >/dev/null
 FRAPPE_BENCH="$PWD" DINEXT_BOOKING_SCREENSHOTS="$artifacts/screenshots" xvfb-run -a "$browser_tools/node_modules/.bin/cypress" run \
   --project "$GITHUB_WORKSPACE" --headless --browser electron --config baseUrl=http://localhost:8000 \
   --reporter junit --reporter-options "mochaFile=$artifacts/browser-[hash].xml"
+
+bash "$GITHUB_WORKSPACE/scripts/recovery_ci.sh" > "$artifacts/recovery.log" 2>&1 || {
+  tail -80 "$artifacts/recovery.log"
+  exit 1
+}
