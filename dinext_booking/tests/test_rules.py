@@ -88,8 +88,8 @@ class TestRules(FrappeTestCase):
         self.assertEqual(rule_value("buffer_after","Disable",""),0)
         self.assertFalse(rule_value("requires_check_in","Disable",""))
         binding = make_policy(buffer_before=15)
-        insert("DN Policy Binding", booking_location=site.name, resource_type=shared.resource_type,
-               policy=binding.name, enabled=1)
+        insert("DN Policy Binding", company=site.company, booking_location=site.name,
+               resource_type=shared.resource_type, policy=binding.name, enabled=1)
         scopes = {site.name: Access("Administrator").ancestors(site.name)}
         batch = effective_many([shared, own], scopes)
         self.assertEqual(batch, {shared.name: effective(shared), own.name: effective(own)})
