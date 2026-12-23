@@ -40,14 +40,14 @@ def permitted(booking, items, *, clock=None):
 
 
 def extend(who, name, end, request_id):
-    existing, items, _ = reservations.require_booking(who, name, mutate=True)
+    existing, items, _is_manager = reservations.require_booking(who, name, mutate=True)
     if not existing.active_version:
         fail("BOOKING_STATE", _("Only a confirmed booking can be extended."))
     timezone = frappe.db.get_value("DN Booking Version", existing.active_version, "timezone")
     new_end = from_input(end, timezone)
 
     def perform():
-        booking, current_items, _ = reservations.require_booking(who, name, mutate=True, lock=True)
+        booking, current_items, _is_manager = reservations.require_booking(who, name, mutate=True, lock=True)
         if booking.active_version != existing.active_version:
             fail("BOOKING_CHANGED", _("The booking changed. Refresh it before extending."))
         resources = lock_many("DN Resource", [item.resource for item in current_items])
@@ -84,7 +84,7 @@ def extend(who, name, end, request_id):
         return {"request": request.name, "bookings": [name],
                 "status": "Pending Approval" if groups else "Confirmed", "hold_until": iso(deadline)}
 
-    return command("extend", who, request_id, [name, iso(new_end)], perform,
+    return command("extend", who, request_id, [name, new_end.isoformat()], perform,
                    users={existing.organizer, *(item.beneficiary for item in items)})
 
 
@@ -101,7 +101,7 @@ def _plan(booking, version, items, resources, new_end, clock, *, proposal=None):
         if item.resource not in resources:
             fail("BOOKING_CHANGED", _("The booking changed. Refresh it before extending."))
         resource = resources[item.resource]
-        _, policy, _ = availability.snapshot(resource, item, organizer)
+        policy = availability.snapshot(resource, item, organizer)[1]
         if not policy["allow_extend"]:
             fail("EXTEND_DISABLED", _("This booking cannot be extended to the selected time."))
         end = item.ends_at + delta

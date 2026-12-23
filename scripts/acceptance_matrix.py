@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from xml.etree import ElementTree
@@ -16,9 +17,14 @@ def cases_for(name):
     return {f"{prefix}-{number}" for prefix, number in CASE_ID.findall(name)}
 
 
-def read_evidence(directory):
+def read_evidence(directory, malformed):
     for path in sorted(directory.glob("*.xml")):
-        for case in ElementTree.parse(path).iter("testcase"):
+        try:
+            tree = ElementTree.parse(path)
+        except ElementTree.ParseError as error:
+            malformed.append(f"{path}: {error}")
+            continue
+        for case in tree.iter("testcase"):
             location = case.get("classname", "")
             name = case.get("name", "")
             status = "passed"
@@ -38,8 +44,9 @@ def read_evidence(directory):
 def report(inputs, output, required):
     matrix = json.loads((ROOT / "tests/acceptance/matrix.json").read_text())
     evidence = defaultdict(list)
+    malformed = []
     for directory in inputs:
-        for case_id, status, detail in read_evidence(directory):
+        for case_id, status, detail in read_evidence(directory, malformed):
             if case_id in matrix:
                 evidence[case_id].append({"status": status, "source": detail})
 
@@ -51,21 +58,26 @@ def report(inputs, output, required):
         cases[case_id] = {"title": title, "status": status, "evidence": observations}
     counts = Counter(case["status"] for case in cases.values())
     output.mkdir(parents=True, exist_ok=True)
-    results = {"total": len(cases), "counts": dict(counts), "cases": cases}
-    (output / "acceptance-matrix.json").write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n")
+    results = {"total": len(cases), "counts": dict(counts), "cases": cases, "unreadable_evidence": malformed}
+    (output / "acceptance-matrix.json").write_text(
+        json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     lines = ["# Матрица приёмки Dinext Booking", "", f"Всего сценариев — {len(cases)}.", ""]
     lines += [f"- {label} — {counts[status]}" for status, label in LABELS.items()]
     lines.extend(["", "| ID | Сценарий | Результат |", "| --- | --- | --- |"])
     lines.extend(f"| {case_id} | {case['title']} | {LABELS[case['status']]} |" for case_id, case in cases.items())
     lines.extend(["", "Источники отдельных результатов перечислены в `acceptance-matrix.json`.", ""])
-    (output / "acceptance-matrix.md").write_text("\n".join(lines))
+    if malformed:
+        lines.extend(["Не удалось прочитать часть файлов результатов.", ""])
+    (output / "acceptance-matrix.md").write_text("\n".join(lines), encoding="utf-8")
     failed = [case_id for case_id, case in cases.items()
               if case_id in required and case["status"] != "passed"]
     print(f"{counts['passed']}/{len(cases)} scenarios passed")
+    if malformed:
+        print(*malformed, sep="\n", file=sys.stderr)
     if failed:
         print("Incomplete required scenarios:", ", ".join(failed))
-        return 1
-    return 0
+    return int(bool(failed or malformed))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
+from unittest.mock import patch
 
 import frappe
 from PIL import Image
@@ -20,12 +21,16 @@ def map_pdf(width=100, height=60):
 
 
 def make_user(*roles, lang="en"):
+    identifier = frappe.generate_hash(length=12)
     doc = frappe.get_doc({
-        "doctype": "User", "email": f"booking-{frappe.generate_hash(length=12)}@example.invalid",
-        "first_name": "Test Booking", "enabled": 1, "send_welcome_email": 0, "language": lang,
+        "doctype": "User", "email": f"booking-{identifier}@example.invalid",
+        "first_name": "Test Booking", "last_name": identifier,
+        "enabled": 1, "send_welcome_email": 0, "language": lang,
         "roles": [{"role": role} for role in roles],
-    }).insert(ignore_permissions=True)
-    return doc
+    })
+    # Keep the site's normal creation throttle in place for all interactive requests.
+    with patch.dict(frappe.local.conf, throttle_user_limit=10_000):
+        return doc.insert(ignore_permissions=True)
 
 
 def make_location(company=None, parent=None, *, group=False):

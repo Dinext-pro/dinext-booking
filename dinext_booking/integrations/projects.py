@@ -48,7 +48,7 @@ def link_meeting(booking: str, meeting_notes: str):
 
     user = actor()
     get(booking)
-    b, _, _ = require_booking(user, booking, mutate=True, lock=True)
+    b = require_booking(user, booking, mutate=True, lock=True)[0]
     if not enabled() or not can_read("Meeting Notes", meeting_notes, user):
         frappe.throw(_("The selected meeting notes are unavailable."), frappe.PermissionError)
     notes = frappe.get_doc("Meeting Notes", meeting_notes)

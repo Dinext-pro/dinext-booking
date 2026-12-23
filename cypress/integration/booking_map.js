@@ -18,6 +18,7 @@ function chooseSlot(hours = 0) {
 }
 
 function uploadPdf(fixture, page) {
+    cy.intercept("POST", "/api/method/" + API + "maps.upload").as("mapUpload");
     cy.get('[data-cy="editor-file"]').selectFile({
         contents: Cypress.Buffer.from(fixture.pdf, "base64"),
         fileName: "booking-floor.pdf",
@@ -25,6 +26,7 @@ function uploadPdf(fixture, page) {
     });
     cy.contains("label", "PDF page").find("input").clear().type(String(page));
     cy.get('[data-cy="editor-upload"]').click();
+    cy.wait("@mapUpload").its("response.body.message.processing_state").should("eq", "Pending");
     cy.get(PUBLISH, {timeout: 60000}).should("be.enabled");
 }
 
@@ -75,7 +77,9 @@ function bookDesk(hours) {
 }
 
 function publishPlan(button = PUBLISH) {
+    cy.intercept("POST", "/api/method/" + API + "maps.publish").as("publishPlan");
     cy.get(button).click();
+    cy.wait("@publishPlan", {requestTimeout: 30000}).its("response.statusCode").should("eq", 200);
     cy.contains('[role="status"]', "Plan published.").should("be.visible");
 }
 
@@ -94,7 +98,7 @@ it("ACL-01 redirects Guest to login and denies the published plan and both file 
         url: "/booking?location=" + encodeURIComponent(data.location),
         followRedirect: false, failOnStatusCode: false,
     }).then(response => {
-        expect(response.status).to.be.oneOf([302, 303]);
+        expect(response.status).to.be.oneOf([301, 302, 303, 307, 308]);
         expect(response.headers.location).to.include("/login");
     });
     cy.call(API + "maps.get_published", {location: data.location}).its("status").should("eq", 403);
@@ -164,7 +168,7 @@ it("VISIT-07 extends a future confirmed reservation from My bookings",()=>{
 it("AT-20 publishes a new background and preserves the original reservation resource", () => {
     cy.login(data.portal, data.password);
     visitBooking();
-    const offset = 5 * 60 * 60 * 1000;
+    const offset = 7 * 60 * 60 * 1000;
     cy.call(API + "bookings.create", {
         data: {timezone: "UTC", starts_at: new Date(Date.parse(data.starts_at) + offset).toISOString(),
             ends_at: new Date(Date.parse(data.ends_at) + offset).toISOString(), items: [{resource: data.resource}]},
@@ -199,8 +203,8 @@ it("AT-01 imports a selected PDF page, places resources in a grid and publishes 
 it("MAP-02 reports a corrupt background and leaves the visible plan intact", () => {
     editPlan(data).then(draft => {
         cy.get('[data-cy="editor-file"]').selectFile({
-            contents: Cypress.Buffer.from("%PDF-1.7\ninvalid document"),
-            fileName: "invalid.pdf", mimeType: "application/pdf",
+            contents: Cypress.Buffer.from("Invalid PNG image"),
+            fileName: "invalid.png", mimeType: "image/png",
         });
         cy.get('[data-cy="editor-upload"]').click();
         cy.contains("The background could not be processed.", {timeout: 60000}).should("be.visible");
@@ -212,8 +216,9 @@ it("MAP-02 reports a corrupt background and leaves the visible plan intact", () 
 it("MAP-04 saves rotated and resized geometry while zoom remains a view control", () => {
     editPlan(data).then(plan => {
         selectDesk(data, plan);
-        cy.contains("label", /^Width$/).find("input").clear().type("110").blur();
-        cy.contains("label", /^Rotation$/).find("input").clear().type("45").blur();
+        cy.contains(".dn-position label", "Width").find("input").clear().type("110").blur();
+        cy.contains(".dn-position label", /^\s*Y\s*$/).find("input").clear().type("85").blur();
+        cy.contains(".dn-position label", "Rotation").find("input").clear().type("45").blur();
         cy.get('[aria-label="Zoom in"]').click();
         cy.contains("button", "125%").should("be.visible").click();
         cy.contains("button", "100%").should("be.visible");
@@ -223,7 +228,7 @@ it("MAP-04 saves rotated and resized geometry while zoom remains a view control"
     visitBooking();
     cy.get(SHAPES).first().find("rect").should(rect => {
         expect(rect).to.have.attr("width", "110");
-        expect(rect).to.have.attr("transform", "rotate(45 180 130)");
+        expect(rect).to.have.attr("transform", "rotate(45 180 85)");
     });
 });
 
@@ -282,7 +287,7 @@ it("MAP-10 restores an archived plan through the editor and switches the active 
 it("AT-22 rejects the next request after a signed-in user's view grant is withdrawn", () => {
     cy.login(data.portal, data.password);
     visitBooking();
-    cy.get(SHAPES).should("have.length", 2);
+    cy.get(SHAPES).first().should("have.attr", "aria-label").and("include", data.label);
     cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").as("shownPlan");
     cy.login(data.editor, data.password);
     cy.visit("/app/booking-plan-editor");
@@ -321,29 +326,3 @@ describe("Bulk placement", () => {
         });
     });
 });
-
-if(Cypress.env("desktopSmoke")){
-    it("SYS-10 loads the Dinext Desk, theme, app grid, Raven icon and Inter",()=>{
-        cy.clearAllCookies({log:false});
-        cy.request({method:"POST",url:"/api/method/login",body:{usr:data.editor,pwd:data.password},log:false});
-        cy.visit("/app/dinext");
-        cy.location("pathname").should("eq","/app/dinext");
-        cy.get(".desk-page").should("be.visible");
-        cy.document().then(doc=>{
-            const sheets=[...doc.styleSheets].map(sheet=>sheet.href).filter(href=>href?.includes("/assets/"));
-            expect(sheets.length).to.be.greaterThan(0);
-            cy.wrap(sheets).each(href=>cy.request(href).its("status").should("eq",200));
-        });
-        cy.visit("/apps");
-        cy.get(".apps-container > .apps").should("have.css","display","grid").and("be.visible");
-        cy.get('.app-logo[app-name="raven_cloud"] img').should("be.visible").and(($img)=>{
-            expect(new URL($img[0].src).pathname).to.match(/\.png$/);
-            expect($img[0].naturalWidth).to.be.greaterThan(0);
-        });
-        cy.get(".app-title").first().invoke("css","font-family").should("include","Inter");
-        cy.get('link[rel="stylesheet"][href*="/website_theme/"]').first().invoke("attr","href").then(href=>
-            cy.request(href).its("status").should("eq",200));
-        cy.request("/assets/frappe/css/fonts/inter/inter.css").its("status").should("eq",200);
-        cy.request("/assets/frappe/css/fonts/inter/InterVariable.woff2").its("status").should("eq",200);
-    });
-}

@@ -109,8 +109,14 @@
             <button type="submit">{{ __("Send report") }}</button>
           </form>
           <button type="button" @click="showPolicy">{{ __("Effective policy") }}</button>
-          <dl v-if="policy" class="dn-policy"><template v-for="(value,key) in policy" :key="key">
-            <dt>{{ __(String(key)) }}</dt><dd>{{ typeof value === 'boolean' ? (value ? __('Yes') : __('No')) : value }}</dd>
+          <dl v-if="policy" class="dn-policy"><template v-for="(value,key) in policy.values" :key="key">
+            <dt>{{ __(String(key)) }}</dt>
+            <dd>
+              <span>{{ typeof value === 'boolean' ? (value ? __('Yes') : __('No')) : value }}</span>
+              <small v-if="policy.sources?.[key]">
+                {{ __("Policy source") }} · {{ policySourceLabel(policy.sources[key]) }}
+              </small>
+            </dd>
           </template></dl>
         </template>
         <p v-else>{{ __("Select a resource on the plan or in the list.") }}</p>
@@ -261,6 +267,7 @@
 import {computed, onMounted, onUnmounted, ref, watch} from "vue";
 import {__, call, datetimeParts, formatTime, futureDefault, post, requestId} from "./client";
 
+const props = defineProps<{initial?: {locations: any[]; preferences: any; capabilities: any}}>();
 const params = new URL(window.location.href).searchParams;
 const eventId = params.get("event");
 let linkedBooking = "";
@@ -289,7 +296,7 @@ const materials = ref<{
     can_link_meeting: boolean,
 } | null>(null);
 const assignments = ref<any[]>([]), releaseStart = ref(""), releaseEnd = ref("");
-const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string>>({});
+const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string|number>>({});
 const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
 const location = ref(""), category = ref(""), purpose = ref(""), originLabel = ref(""), editing = ref("");
 const editingSeries = ref(""), editScope = ref("one"), extending = ref(""), extendTo = ref("");
@@ -309,12 +316,15 @@ const filtered = computed(()=>resources.value.filter(r=>
     (!category.value || r.type===category.value) && (!availableOnly.value || r.state === "free") &&
     (view.value!=="favorites" || favoriteIds.value.includes(r.id)) && Number(r.capacity)>=Number(capacity.value || 0) &&
     (!search.value || (r.label+" "+r.code).toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) &&
-    Object.entries(featureValues.value).every(([key,value])=>!value || r.features?.some((f:any)=>
-        f.id === key && (Array.isArray(f.value) ? f.value.includes(value) : String(f.value)===value)))
+    Object.entries(featureValues.value).every(([key,value])=>value==="" || r.features?.some((f:any)=>
+        f.id === key && (Array.isArray(f.value) ? f.value.includes(value) : String(f.value)===String(value))))
 ));
 const byId = computed(()=>new Map(filtered.value.map(r=>[r.id,r])));
 const visibleShapes = computed(()=>plan.value?.objects.filter((s:any)=>!s.resource || byId.value.has(s.resource)) || []);
-const unplaced = computed(()=>filtered.value.filter(r=>!visibleShapes.value.some((s:any)=>s.resource===r.id)));
+const unplaced = computed(()=>{
+    const mapped = new Set(visibleShapes.value.map((shape:any)=>shape.resource));
+    return filtered.value.filter(resource=>!mapped.has(resource.id));
+});
 const viewBox = computed(()=>[pan.value.x,pan.value.y,(plan.value?.width||1)/zoom.value,(plan.value?.height||1)/zoom.value].join(" "));
 
 async function run<T>(work: ()=>Promise<T>, success?: string) {
@@ -426,9 +436,13 @@ function add(r:any){
 }
 async function showPolicy(){
     if(policy.value){policy.value=null;return;}
-    const result=await run(()=>call("configuration.get_effective_policy",{resource:selected.value.id}));
-    policy.value=result?.values || result;
+    const resource=selected.value.id;
+    const result=await run(()=>call("configuration.get_effective_policy",{resource}));
+    if(result && selected.value?.id===resource){
+        policy.value={values:result.values||result,sources:result.sources,labels:result.source_labels};
+    }
 }
+function policySourceLabel(id:string){return id==="default" ? __("Site default") : policy.value?.labels?.[id] || id;}
 function payload(){return {starts_at:start.value,ends_at:end.value,timezone:zone.value,purpose:purpose.value,
     subject:purpose.value,event:eventId||undefined,project:projectId||undefined,participant_count:Number(participantCount.value)||0,
     create_event:createEvent.value,items:bundle.value.map(x=>({resource:x.resource,beneficiary:x.beneficiary||undefined,
@@ -538,22 +552,26 @@ async function revokeAssignment(release:string){await run(async()=>{
 async function respond(entry:string,accept:number){await run(async()=>{
     await post("waitlist.respond",{entry,accept,request_id:requestId()});await reloadTab();
 });}
+let initializing = true;
 function scheduleRefresh(){ clearTimeout(refreshTimer);refreshTimer=window.setTimeout(()=>isSearch.value && reload(),600); }
 watch(location,()=>{
     const loc=locations.value.find(l=>l.id===location.value);
     if(loc)zone.value=loc.timezone;
-    category.value="";featureValues.value={};selected.value=null;remember();
+    category.value="";featureValues.value={};selected.value=null;
     if(!start.value || !end.value) [start.value,end.value]=futureDefault(zone.value);
-    scheduleRefresh();
+    if(!initializing){remember();scheduleRefresh();}
 });
 watch([repeat,repeatCount,purpose,skipHolidays,start,end],()=>{occurrences.value=[];excluded.value=[];});
 onMounted(async()=>{
     await run(async()=>{
-        const [permitted, prefs, flags]=await Promise.all([call("locations.list_allowed"),call("configuration.get_preferences"),call("configuration.get_capabilities")]);
+        const boot = props.initial;
+        const [permitted, prefs, flags] = boot ? [boot.locations, boot.preferences, boot.capabilities] :
+            await Promise.all([call("locations.list_allowed"),call("configuration.get_preferences"),call("configuration.get_capabilities")]);
         locations.value=permitted;favoriteIds.value=prefs.favorites||[];
         calendarEnabled.value=flags.calendar && path.startsWith("/app");
         coordinator.value=flags.administrator || flags.operations.includes("Book for Others");
-        location.value=prefs.location || permitted[0]?.id || "";
+        const requested = params.get("location");
+        location.value = permitted.find((place:any)=>place.id===requested)?.id || prefs.location || permitted[0]?.id || "";
         zone.value=permitted.find((p:any)=>p.id===location.value)?.timezone || zone.value;
         [start.value,end.value]=futureDefault(zone.value);
         if(eventId){
@@ -569,10 +587,12 @@ onMounted(async()=>{
         }
         if(!isSearch.value)await reloadTab();
     });
+    initializing = false;
     if(isSearch.value)await reload();
     const realtime=(window as any).frappe?.realtime;
     realtime?.on("dinext_booking_availability_changed",scheduleRefresh);
     realtime?.on("dinext_booking_map_published",scheduleRefresh);
+    realtime?.on("connect",scheduleRefresh);
     window.addEventListener("focus",scheduleRefresh);
 });
 onUnmounted(()=>{
@@ -580,5 +600,6 @@ onUnmounted(()=>{
     const realtime=(window as any).frappe?.realtime;
     realtime?.off("dinext_booking_availability_changed",scheduleRefresh);
     realtime?.off("dinext_booking_map_published",scheduleRefresh);
+    realtime?.off("connect",scheduleRefresh);
 });
 </script>

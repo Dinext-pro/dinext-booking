@@ -25,7 +25,7 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
     after = max((p["buffer_after"] for p in policies.values()), default=0)
     occupancy = av.Occupancy(resources, start - timedelta(minutes=before), end + timedelta(minutes=after),
                             location_scope=location_scopes)
-    holiday_cache = {}
+    holiday_cache, window_reasons = {}, {}
     result = []
     for r in resources:
         policy = policies[r.name]
@@ -33,13 +33,19 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
         reason = occupancy.reason(r, scope, left, right)
         position = list(occupancy.active_positions(r.name, left, right))
         if not reason:
-            messages = frappe.local.message_log[:]
-            try:
-                check_window(start, end, policy, validate_metadata=False, clock=occupancy.clock, holiday_cache=holiday_cache)
-            except frappe.ValidationError as error:
-                reason = getattr(error, "code", "UNAVAILABLE")
-                frappe.local.response.pop("booking_error", None)
-                frappe.local.message_log[:] = messages
+            key = id(policy)
+            if key not in window_reasons:
+                messages = frappe.local.message_log[:]
+                try:
+                    check_window(start, end, policy, validate_metadata=False, clock=occupancy.clock,
+                                 holiday_cache=holiday_cache)
+                except frappe.ValidationError as error:
+                    window_reasons[key] = getattr(error, "code", "UNAVAILABLE")
+                    frappe.local.response.pop("booking_error", None)
+                    frappe.local.message_log[:] = messages
+                else:
+                    window_reasons[key] = None
+            reason = window_reasons[key]
         status = ("mine" if any(p.beneficiary == scope.user and p.status != "Held" for p in position) else
                   "partial" if reason == "BUSY" and position and all(
                       p.busy_from > left or p.busy_until < right for p in position

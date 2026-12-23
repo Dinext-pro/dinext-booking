@@ -5,7 +5,7 @@ import frappe
 from dinext_common.workflow_approval import api as workflow
 from frappe.tests.utils import FrappeTestCase
 
-from dinext_booking import extensions, jobs
+from dinext_booking import jobs, reservations
 from dinext_booking.api.v1 import availability, bookings, equipment
 from dinext_booking.core import Conflict, insert, iso
 from dinext_booking.tests.factories import (
@@ -157,3 +157,32 @@ class TestBookingExtension(FrappeTestCase):
         self.assertEqual(released["ends_at"], original["ends_at"])
         result = availability.get(self.floor.name, original["ends_at"], new_end)
         self.assertEqual(result["resources"][0]["state"], "free")
+
+    def test_VISIT_07_expiry_releases_only_additional_time_and_keeps_original_identity(self):
+        resource = make_resource(self.floor.name, policy=make_policy(requires_check_in=True).name)
+        original = self.reserve(resource.name)
+        self.check_in(original)
+        self.review_policy(resource)
+        extra = iso(self.end + timedelta(minutes=30))
+        with patch("dinext_booking.extensions.now", return_value=self.start + timedelta(minutes=5)):
+            request = bookings.extend(original["booking"], extra, frappe.generate_hash(length=22))
+        booking_request = request["request"]
+        with patch("dinext_booking.reservations.now", return_value=self.end):
+            reservations.finish_request(booking_request, "Expired")
+        outcome = bookings.get(original["booking"])
+        self.assertEqual(outcome["ends_at"], original["ends_at"])
+        self.assertEqual(outcome["items"], [{**original["items"][0], "status": "Checked In"}])
+        self.assertFalse(outcome["has_move"])
+        self.assertEqual(frappe.db.get_value("DN Booking Request", booking_request, "status"), "Expired")
+
+    def test_VISIT_07_pending_tail_does_not_consume_a_second_active_position(self):
+        resource = make_resource(self.floor.name, policy=make_policy(requires_check_in=True).name)
+        second = make_resource(self.floor.name, policy=make_policy(max_active=2).name)
+        original = self.reserve(resource.name)
+        self.check_in(original)
+        self.review_policy(resource)
+        with patch("dinext_booking.extensions.now", return_value=self.start + timedelta(minutes=5)):
+            result = bookings.extend(original["booking"], iso(self.end + timedelta(minutes=30)),
+                                     frappe.generate_hash(length=22))
+        self.assertEqual(result["status"], "Pending Approval")
+        self.assertEqual(self.reserve(second.name)["status"], "Confirmed")

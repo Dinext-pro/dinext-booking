@@ -13,7 +13,7 @@ from .core import (
     Conflict, actor, change, command, fail, from_input, insert, iso, json_value, lock_many, now, row, settings,
     stable_json, utc,
 )
-from .policies import check_window
+from .policies import check_window, effective_many
 
 MAX_INTERVALS_PER_COMMAND = 1000
 TERMINAL = frozenset({"Returned", "Released", "No Show", "Cancelled", "Completed"})
@@ -102,15 +102,26 @@ def ensure_distinct_intervals(items):
         by_resource[item["resource"]].append(item)
 
 
-def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, replacing_bookings=()):
+def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, locked_resources=None):
     if not occurrences or sum(len(x["items"]) for x in occurrences) > MAX_INTERVALS_PER_COMMAND:
         frappe.throw(_("The request exceeds the supported size."))
     scope, clock = Access(who), now()
-    resource_names = {x["resource"] for data in occurrences for x in data["items"]}
-    if lock:
+    entries = [entry for data in occurrences for entry in data["items"]]
+    resource_names = {entry["resource"] for entry in entries}
+    if locked_resources is not None:
+        resources = {name: locked_resources[name] for name in resource_names}
+    elif lock:
         resources = lock_many("DN Resource", resource_names)
     else:
         resources = {name: frappe.get_doc("DN Resource", name) for name in resource_names}
+    recipient_ids = {entry["beneficiary"] for entry in entries}
+    enabled = set(frappe.get_all("User", filters={"name": ("in", sorted(recipient_ids)), "enabled": 1}, pluck="name"))
+    if recipient_ids - enabled:
+        frappe.throw(_("The booking recipient is unavailable."))
+    recipients = {user: scope if user == who else Access(user) for user in recipient_ids}
+    location_scopes = {place: scope.ancestors(place) for place in {r.booking_location for r in resources.values()}}
+    policies = effective_many(resources.values(), location_scopes)
+    holiday_cache = {}
     all_rows, group_sets = [], []
     for data in occurrences:
         check_actor_project(data["project"], who)
@@ -118,7 +129,8 @@ def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, repl
         groups = set()
         for x in data["items"]:
             resource = resources[x["resource"]]
-            recipient, policy, flags = av.snapshot(resource, x, scope)
+            _recipient, policy, flags = av.snapshot(resource, x, scope, recipient=recipients[x["beneficiary"]],
+                                                    policy=policies[resource.name])
             if len(occurrences) > 1 and ("Recurrence" not in flags or not policy["allow_series"]):
                 fail("SERIES_NOT_ALLOWED", _("This resource does not allow recurring bookings."))
             if data["participant_count"] and "Capacity" in flags and data["participant_count"] > resource.capacity:
@@ -126,7 +138,7 @@ def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, repl
             if policy["allow_series"] and policy["series_limit"] < len(occurrences):
                 fail("SERIES_LIMIT", _("The series exceeds the maximum number of occurrences."))
             check_window(x["starts_at"], x["ends_at"], policy, clock=clock,
-                         purpose=data["purpose"], project=data["project"])
+                         purpose=data["purpose"], project=data["project"], holiday_cache=holiday_cache)
             if policy["approval_required"]:
                 if not policy["groups"]:
                     fail("APPROVAL_UNAVAILABLE", _("No approval group is configured for this resource."))
@@ -142,10 +154,11 @@ def prepare(who, occurrences, *, ignore_versions=(), lock=True, offer=None, repl
         group_sets.append(groups)
     ensure_distinct_intervals(all_rows)
     oc = av.Occupancy(list(resources.values()), min(x["busy_from"] for x in all_rows),
-                      max(x["busy_until"] for x in all_rows), clock=clock, lock=lock)
+                      max(x["busy_until"] for x in all_rows), clock=clock, lock=lock,
+                      location_scope=location_scopes)
     for item in all_rows:
         try:
-            av.conflict_check(oc, resources[item["resource"]], Access(item["beneficiary"]),
+            av.conflict_check(oc, resources[item["resource"]], recipients[item["beneficiary"]],
                               item["busy_from"], item["busy_until"], ignore_versions=ignore_versions, ignore_offer=offer)
         except Conflict as error:
             error.resource = item["resource"]
@@ -165,8 +178,9 @@ def apply(who, occurrences, *, series=None, bookings=None, offer=None):
     older_rows = [item for version in superseded for item in version_items(version)]
     if any(i.status in ("Issued", "Overdue", "Checked In") for i in older_rows):
         fail("IN_USE", _("Complete current use before moving this booking."))
-    lock_many("DN Resource", {i.resource for i in older_rows} | {i["resource"] for d in occurrences for i in d["items"]})
-    planned, groups = prepare(who, occurrences, ignore_versions=superseded, offer=offer)
+    resources = lock_many("DN Resource", {i.resource for i in older_rows} |
+                          {i["resource"] for data in occurrences for i in data["items"]})
+    planned, groups = prepare(who, occurrences, ignore_versions=superseded, offer=offer, locked_resources=resources)
     groups = set().union(*groups)
     expiry = None
     if groups:
@@ -181,7 +195,8 @@ def apply(who, occurrences, *, series=None, bookings=None, offer=None):
         b = current[index] if current else None
         if b and b.proposed_version:
             fail("PENDING_MOVE", _("Cancel the pending proposal before starting another move."))
-        if not b:
+        is_new = b is None
+        if is_new:
             event_intent = {key: data[key] for key in ("create_event", "subject", "participants")}
             if (data["event"] or data["create_event"]) and not settings().enable_calendar:
                 fail("CALENDAR_DISABLED", _("Calendar booking is disabled."))
@@ -194,7 +209,7 @@ def apply(who, occurrences, *, series=None, bookings=None, offer=None):
                        occurrence_key=f"{series}/{iso(data['starts_at'])}" if series else None, project=data["project"],
                        event_intent=stable_json(event_intent))
         draft = insert("DN Booking Version", booking=b.name, request=r.name,
-                       version_number=(frappe.db.count("DN Booking Version", {"booking": b.name}) + 1),
+                       version_number=(1 if is_new else frappe.db.count("DN Booking Version", {"booking": b.name}) + 1),
                        starts_at=data["starts_at"], ends_at=data["ends_at"], timezone=data["timezone"], purpose=data["purpose"],
                        participant_count=data["participant_count"])
         for info in planned[offset:offset + len(data["items"])]:
@@ -205,7 +220,7 @@ def apply(who, occurrences, *, series=None, bookings=None, offer=None):
         offset += len(data["items"])
         change("DN Booking", b.name, proposed_version=draft.name)
         if not groups:
-            confirm_version(b.name, draft.name, who)
+            confirm_version(b.name, draft.name, who, already_confirmed=True)
         output.append(b.name)
     if groups:
         approvals.start_reviews(r.name, sorted(groups), expiry)
@@ -218,7 +233,7 @@ def log_booking(booking, action, who, *, resource=None, details=None):
            occurred_at=now(), details=stable_json(details or {}))
 
 
-def confirm_version(booking, version, who):
+def confirm_version(booking, version, who, *, already_confirmed=False):
     from .integrations.calendar import sync_from_booking
     from .notifications import publish
 
@@ -228,18 +243,21 @@ def confirm_version(booking, version, who):
         for item in version_items(previous, lock=True):
             if item.status not in TERMINAL:
                 change("DN Booking Item", item.name, status="Cancelled", completed_at=now())
-    for item in version_items(version, lock=True):
-        change("DN Booking Item", item.name, status="Confirmed", hold_until=None)
+    if not already_confirmed:
+        for item in version_items(version, lock=True):
+            change("DN Booking Item", item.name, status="Confirmed", hold_until=None)
     change("DN Booking", booking, active_version=version, proposed_version=None, status="Confirmed")
     sync_from_booking(booking, version, who)
     log_booking(booking, "Rescheduled" if previous else "Confirmed", who)
     publish(booking, "Rescheduled" if previous else "Confirmed", version)
 
 
-def finish_request(request_name, outcome, *, user=None, locked=False):
+def finish_request(request_name, outcome, *, user=None):
     from . import approvals
     from .notifications import publish
 
+    pointers = request_versions(request_name)
+    bookings = lock_many("DN Booking", [version.booking for version in pointers])
     r = row("DN Booking Request", request_name)
     if r.status != "Pending Approval":
         return r.status
@@ -248,7 +266,8 @@ def finish_request(request_name, outcome, *, user=None, locked=False):
         outcome = "Expired"
     versions = request_versions(request_name, lock=True)
     allocations = [item for v in versions for item in version_items(v.name)]
-    lock_many("DN Resource", [a.resource for a in allocations])
+    current = [item for booking in bookings.values() for item in version_items(booking.active_version)]
+    lock_many("DN Resource", [item.resource for item in [*allocations, *current]])
     if outcome == "Approved" and r.operation == "Extend":
         from .extensions import approve
 
@@ -340,12 +359,12 @@ def bundle_alternatives(who, data, occupied):
 
 def move(booking, data, request_id):
     who = actor()
-    current, _, _ = require_booking(who, booking, mutate=True)
+    current = require_booking(who, booking, mutate=True)[0]
     owner = current.organizer
     parsed = normalized(data, owner)
 
     def perform():
-        b, _, _ = require_booking(who, booking, mutate=True, lock=True)
+        b = require_booking(who, booking, mutate=True, lock=True)[0]
         if not b.active_version or b.status in ("Cancelled", "Completed", "No Show"):
             fail("BOOKING_STATE", _("This booking cannot be moved."))
         mutable = {**parsed, "project": b.project or parsed["project"]}
@@ -356,7 +375,7 @@ def move(booking, data, request_id):
 
 
 def withdraw_move(who, booking):
-    current, _, _ = require_booking(who, booking, mutate=True, lock=True)
+    current = require_booking(who, booking, mutate=True, lock=True)[0]
     if not current.active_version or not current.proposed_version:
         fail("NO_PENDING_MOVE", _("There is no pending move to withdraw."))
     proposal = row("DN Booking Version", current.proposed_version)

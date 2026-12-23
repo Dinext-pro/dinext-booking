@@ -18,7 +18,7 @@ def seed():
     start = clock.replace(minute=clock.minute // 15 * 15, second=0, microsecond=0)
     end = start + timedelta(minutes=90)
     extended_end = end + timedelta(minutes=30)
-    policy = make_policy(requires_check_in=True)
+    policy = make_policy(requires_check_in=True, allow_cross_day=True)
     resources = {kind: make_resource(data["location"], policy=policy.name)
                  for kind in ("free", "occupied", "approval")}
     group = frappe.get_doc({"doctype": "User Group", "name": code("Extension browser reviewers"),
@@ -30,7 +30,8 @@ def seed():
     approval = insert("DN Booking Policy", display_name=code("Extension browser approval"),
                       approval_groups_mode="Set", approval_groups=[{"user_group": group.name}],
                       rules=[{"setting": "requires_check_in", "mode": "Set", "value": "true"},
-                             {"setting": "approval_required", "mode": "Set", "value": "true"}])
+                             {"setting": "approval_required", "mode": "Set", "value": "true"},
+                             {"setting": "allow_cross_day", "mode": "Set", "value": "true"}])
     try:
         frappe.set_user(data["portal"])
         for kind, resource in resources.items():

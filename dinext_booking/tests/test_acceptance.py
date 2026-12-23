@@ -20,6 +20,8 @@ class TestBookingAcceptance(FrappeTestCase):
         frappe.set_user("Administrator")
         self.addCleanup(frappe.set_user, "Administrator")
         self.addCleanup(setattr, frappe.local, "message_log", [])
+        frappe.db.savepoint("booking_acceptance_case")
+        self.addCleanup(frappe.db.rollback, save_point="booking_acceptance_case")
         self.enterContext(patch("frappe.enqueue"))
         self.floor = make_location()
         self.owner = self.user()
@@ -107,8 +109,7 @@ class TestBookingAcceptance(FrappeTestCase):
         with self.assertRaises(frappe.PermissionError):
             self.place(viewer, desk.name)
         frappe.set_user(stranger)
-        with self.assertRaises(frappe.PermissionError):
-            availability.get(self.floor.name, iso(self.start), iso(self.end))
+        self.assertEqual(availability.get(self.floor.name, iso(self.start), iso(self.end))["resources"], [])
         result = self.place(self.owner, desk.name, organizer=self.other, actor=self.other, owner=self.other)
         name = result["bookings"][0]
         self.assertEqual(frappe.db.get_value("DN Booking", name, "organizer"), self.owner)

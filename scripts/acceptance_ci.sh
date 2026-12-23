@@ -37,16 +37,43 @@ printf '{"SYS-01":"passed","SYS-05":"passed","EXT-03":"passed"}\n' > "$artifacts
   python3 scripts/check_translations.py
 ) && printf '{"I18N-01":"passed","I18N-02":"passed","I18N-03":"passed","I18N-04":"passed"}\n' \
   > "$artifacts/evidence-translations.json"
+worker_restart_status=0
+(cd sites && ../env/bin/python -m dinext_booking.tests.worker_restart_fixture) \
+  > "$artifacts/worker-restart.log" 2>&1 || worker_restart_status=$?
+if [[ "$worker_restart_status" -eq 0 ]]; then
+  printf '{"SYS-09":"passed"}\n' > "$artifacts/evidence-worker-restart.json"
+else
+  tail -80 "$artifacts/worker-restart.log"
+fi
 bench worker --queue short > "$artifacts/worker.log" 2>&1 &
 worker_pid=$!
-bench --site "$FRAPPE_SITE" serve --port 8000 --noreload > "$artifacts/web.log" 2>&1 &
+cat > "$RUNNER_TEMP/booking_wsgi.py" <<'WSGI'
+import os
+from frappe import app
+
+app._site = os.environ["FRAPPE_SITE"]
+application = app.application_with_statics()
+WSGI
+workers=$(nproc)
+if (( workers > 4 )); then workers=4; fi
+printf 'Gunicorn workers: %s\nThreads per worker: 4\n' "$workers" > "$artifacts/performance-runtime.txt"
+SITES_PATH="$PWD/sites" env/bin/gunicorn --pythonpath "$RUNNER_TEMP" --bind 127.0.0.1:8000 \
+  --workers "$workers" --threads 4 --worker-class gthread --keep-alive 2 --timeout 120 \
+  booking_wsgi:application > "$artifacts/web.log" 2>&1 &
 web_pid=$!
 trap 'kill "$web_pid" "$worker_pid" 2>/dev/null || true' EXIT
-for attempt in $(seq 1 50); do
-  if curl -fsS --max-time 3 http://localhost:8000/api/method/ping >/dev/null; then break; fi
-  sleep 1
-done
-curl -fsS --max-time 3 http://localhost:8000/api/method/ping >/dev/null
+wait_for_web() {
+  for attempt in $(seq 1 50); do
+    if curl -fsS --max-time 3 http://localhost:8000/api/method/ping >/dev/null; then return; fi
+    if ! kill -0 "$web_pid" 2>/dev/null; then return 1; fi
+    sleep 1
+  done
+  return 1
+}
+if ! wait_for_web; then
+  tail -60 "$artifacts/web.log"
+  exit 1
+fi
 browser_status=0
 FRAPPE_BENCH="$PWD" DINEXT_BOOKING_SCREENSHOTS="$artifacts/screenshots" xvfb-run -a "$browser_tools/node_modules/.bin/cypress" run \
   --project "$GITHUB_WORKSPACE" --headless --browser electron --config baseUrl=http://localhost:8000 \
@@ -55,7 +82,7 @@ FRAPPE_BENCH="$PWD" DINEXT_BOOKING_SCREENSHOTS="$artifacts/screenshots" xvfb-run
 recovery_status=0
 bash "$GITHUB_WORKSPACE/scripts/recovery_ci.sh" > "$artifacts/recovery.log" 2>&1 || recovery_status=$?
 if [[ "$recovery_status" -eq 0 ]]; then
-  printf '{"SYS-02":"passed","SYS-03":"passed","SYS-04":"passed","CFG-12":"passed"}\n' \
+  printf '{"SYS-02":"passed","SYS-03":"passed","SYS-04":"passed","CFG-12":"passed","I18N-08":"passed"}\n' \
     > "$artifacts/evidence-recovery.json"
 else
   tail -80 "$artifacts/recovery.log"
@@ -89,7 +116,8 @@ if [[ -z "$(git -C apps/frappe status --porcelain --untracked-files=no)" &&
   printf '{"EXT-01":"passed"}\n' > "$artifacts/evidence-dependencies.json"
 fi
 
+# Desktop and installed-provider evidence is collected on the main development site.
 matrix_status=0
 python3 "$GITHUB_WORKSPACE/scripts/acceptance_matrix.py" "$artifacts" --output "$artifacts" \
-  --require-all --except-case SYS-10 || matrix_status=$?
-test "$server_status$browser_status$recovery_status$performance_status$matrix_status" = "00000"
+  --require-all --except-case SYS-10 --except-case INT-05 --except-case INT-06 --except-case INT-07 || matrix_status=$?
+test "$server_status$worker_restart_status$browser_status$recovery_status$performance_status$matrix_status" = "000000"

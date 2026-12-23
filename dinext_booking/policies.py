@@ -72,12 +72,19 @@ def effective(resource, *, include_sources=False):
 
 
 def effective_many(resources, location_scopes):
+    """Resolve distinct policies for read projections within this operation."""
     if not resources:
         return {}
     bindings = _policy_bindings()
     site_policy = settings().default_policy
-    return {resource.name: _effective(resource, location_scopes[resource.booking_location], bindings, site_policy)
-            for resource in resources}
+    resolved, result = {}, {}
+    for resource in resources:
+        item_policies = tuple(bindings.get((None, None, None, resource.name), ()))
+        key = (resource.booking_location, resource.resource_type, resource.policy, item_policies)
+        if key not in resolved:
+            resolved[key] = _effective(resource, location_scopes[resource.booking_location], bindings, site_policy)
+        result[resource.name] = resolved[key]
+    return result
 
 
 def _policy_bindings():

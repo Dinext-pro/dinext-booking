@@ -51,8 +51,12 @@ class Access:
 
     @cached_property
     def grants(self):
+        subjects = {kind: members for kind, members in self.subjects.items() if members}
         active = []
-        for rule in frappe.get_all("DN Booking Grant", filters={"enabled": 1}, fields=[
+        for rule in frappe.get_all("DN Booking Grant", filters={
+            "enabled": 1, "subject_type": ("in", list(subjects)),
+            "subject": ("in", set().union(*subjects.values())),
+        }, fields=[
             "subject_type", "subject", "operation", "booking_location", "resource_type", "resource",
             "effect", "include_children", "valid_from", "valid_until",
         ]):

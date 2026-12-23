@@ -427,6 +427,7 @@ Policies,Политики
 Policy,Политика,Dinext Booking
 Policy Bindings,Привязки политик
 Policy Snapshot,Применённая политика
+Policy source,Источник правила
 polygon,Полигон
 Polygon,Полигон
 Polygon edges cannot cross.,Рёбра полигона не должны пересекаться.
@@ -527,6 +528,7 @@ Saturday,Суббота,Dinext Booking
 Save draft,Сохранить черновик,Dinext Booking
 Scan the code on the resource before checking in.,"Отсканируйте код на ресурсе, чтобы подтвердить прибытие."
 Schedule,Расписание,Dinext Booking
+Site default,Настройка сайта по умолчанию
 Scheduler Batch,Размер пакета фонового задания
 Schema Version,Версия формата,Dinext Booking
 Scope Key,Ключ области действия

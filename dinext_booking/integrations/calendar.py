@@ -131,7 +131,7 @@ def update_event(doc, method=None):
     if not changed:
         return
     user = actor()
-    b, items, _ = require_booking(user, booking, mutate=True, lock=True)
+    b, items, _is_manager = require_booking(user, booking, mutate=True, lock=True)
     if not b.active_version or doc.status != "Open" or not doc.ends_on or doc.repeat_this_event or doc.all_day:
         fail("CALENDAR_MOVE", _("Use the booking to change this calendar event."))
     from dinext_booking.extensions import effective_end

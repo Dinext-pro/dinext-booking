@@ -20,7 +20,14 @@ before(() => cy.task("seedBookingIntegrations", null, {log: false, timeout: 1000
 }));
 
 after(() => {
-    if (data) cy.task("cleanupBookingIntegrations", data, {log: false, timeout: 100000});
+    if (data) {
+        const {location, resource, portal, restricted, editor} = data.fixture;
+        const {events, project, project_role, workers, notes, project_booking} = data;
+        cy.task("cleanupBookingIntegrations", JSON.stringify({
+            fixture: {location, resource, portal, restricted, editor},
+            events, project, project_role, workers, notes, project_booking,
+        }), {log: false, timeout: 100000});
+    }
 });
 
 it("AT-05 selects a room from the native Event and saves the room on the meeting", () => {
@@ -80,7 +87,7 @@ it("AT-10 checks every submitted recipient before booking any position", () => {
     cy.intercept("POST", "**/api/method/" + API + "bookings.create").as("submitTeam");
     cy.get('[data-cy="booking-confirm"]').click();
     cy.wait("@submitTeam").its("response.statusCode").should("eq", 403);
-    cy.contains('[role="status"]', "You do not have access to this operation or location.").should("be.visible");
+    cy.contains('[role="alert"]', "You do not have access to this operation or location.").should("be.visible");
     cy.get(".dn-bundle").should("be.visible");
 });
 
@@ -111,4 +118,22 @@ it("AT-25 shows the confirmed booking after an outbox delivery failure and retry
     cy.visit("/booking/reservation/" + encodeURIComponent(data.retry_booking));
     cy.get(".dn-record").should("have.attr", "data-booking", data.retry_booking)
         .and("contain.text", data.fixture.label).and("contain.text", "Confirmed");
+});
+
+it("Displays meeting notes within an authorized project booking when the provider is installed", () => {
+    cy.login(data.fixture.editor, data.fixture.password);
+    cy.visit("/app/resource-booking");
+    cy.contains("button", "My bookings").click();
+    if (data.project_booking) {
+        cy.get(`[data-booking="${data.project_booking}"]`).within(() => {
+            cy.contains("button", "Meeting notes and documents").click();
+            cy.contains("a", data.notes).should("have.attr", "href").and("include", "/app/meeting-notes/");
+        });
+        cy.login(data.fixture.restricted, data.fixture.password);
+        cy.call("dinext_booking.integrations.projects.booking_materials", {booking: data.project_booking})
+            .its("status").should("eq", 403);
+    } else {
+        cy.get(`[data-booking="${data.linked_booking}"]`).should("be.visible");
+        cy.contains("button", "Meeting notes and documents").should("not.exist");
+    }
 });

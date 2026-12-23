@@ -92,20 +92,22 @@ def allowed_locations(scope):
     uploaded = frappe.get_all("DN Booking Location", filters={"enabled": 1}, fields=[
         "name", "location", "location_type", "company", "active_floor_plan",
     ], order_by="location asc")
-    by_scope = {profile.name: [] for profile in uploaded}
-    for resource in frappe.get_all("DN Resource", filters={"enabled": 1}, fields=["name", "resource_type", "booking_location"]):
-        if resource.booking_location in by_scope:
-            by_scope[resource.booking_location].append(resource)
+    visible = {profile.name for profile in uploaded if scope.can("View", profile.name)}
+    permitted = set(visible)
+    remaining = [profile.name for profile in uploaded if profile.name not in visible]
+    if remaining and any(rule.operation == "View" and rule.effect == "Allow" and (rule.resource or rule.resource_type)
+                         for rule in scope.grants):
+        for resource in frappe.get_all("DN Resource", filters={"enabled": 1, "booking_location": ("in", remaining)},
+                                       fields=["name", "resource_type", "booking_location"]):
+            if resource.booking_location not in permitted and scope.can("View", resource.booking_location, resource):
+                permitted.add(resource.booking_location)
     for profile in uploaded:
-        ancestors = scope.ancestors(profile.name)
-        if not (
-            scope.can("View", profile.name, ancestors=ancestors)
-            or any(scope.can("View", profile.name, item, ancestors=ancestors) for item in by_scope[profile.name])
-        ):
+        if profile.name not in permitted:
             continue
         result.append({"id": profile.name, "label": _(profile.location, context="Dinext Booking location"),
-                       "type": profile.location_type, "timezone": location_timezone(profile.name, ancestors=ancestors),
-                       "has_plan": bool(profile.active_floor_plan and scope.can("View", profile.name, ancestors=ancestors))})
+                       "type": profile.location_type,
+                       "timezone": location_timezone(profile.name, ancestors=scope.ancestors(profile.name)),
+                       "has_plan": bool(profile.active_floor_plan and profile.name in visible)})
     return result
 
 
@@ -133,8 +135,9 @@ def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=
     if include_description:
         fields.append("description")
     records = frappe.get_all("DN Resource", filters=filters, fields=fields, order_by="display_name asc")
-    visible = [r for r in records if scope.can("View", r.booking_location, r) and
-               frappe.get_cached_value("DN Resource Type", r.resource_type, "enabled")]
+    enabled = {category for category in {r.resource_type for r in records}
+               if frappe.get_cached_value("DN Resource Type", category, "enabled")}
+    visible = [r for r in records if r.resource_type in enabled and scope.can("View", r.booking_location, r)]
     return visible[:limit] if limit else visible
 
 
@@ -193,6 +196,11 @@ def policy_for(scope, name):
     result = effective(doc, include_sources=scope.can("Manage Resources", doc.booking_location, doc))
     if "values" not in result:
         result.pop("groups", None)
+    else:
+        source_ids = set(result["sources"].values()) - {"default"}
+        result["source_labels"] = {row.name: row.display_name for row in frappe.get_all(
+            "DN Booking Policy", filters={"name": ("in", source_ids)}, fields=["name", "display_name"]
+        )} if source_ids else {}
     return result
 
 

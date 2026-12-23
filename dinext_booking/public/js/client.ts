@@ -56,7 +56,11 @@ export async function call(method: string, args: RequestData = {}, verb: "GET" |
 }
 
 export async function loadMessages() {
-    messages = await call("configuration.get_client_messages");
+    useClientMessages(await call("configuration.get_client_messages"));
+}
+
+export function useClientMessages(dictionary: Record<string, string>) {
+    messages = dictionary;
 }
 
 export function post(method: string, args: RequestData = {}) {

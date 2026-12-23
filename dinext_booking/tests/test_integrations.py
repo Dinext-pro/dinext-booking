@@ -7,31 +7,15 @@ from unittest.mock import patch
 import frappe
 from frappe.desk.calendar import update_event
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import get_system_timezone, nowdate, now_datetime
+from frappe.utils import nowdate, now_datetime
 
 from dinext_booking import hooks, notifications, reservations
 from dinext_booking.api.v1 import bookings, incidents
-from dinext_booking.core import Conflict, as_local, change, insert, settings
+from dinext_booking.core import Conflict, change, insert, settings
 from dinext_booking.i18n import _
 from dinext_booking.integrations import assets, calendar, helpdesk, projects
 from dinext_booking.tests.factories import code, grant, make_calendar_slot, make_location, make_resource, make_user, request
-
-
-def token():
-    return frappe.generate_hash(length=24)
-
-
-def make_event(start, end, *, location=None, reference=None):
-    zone = get_system_timezone()
-    event = frappe.get_doc({
-        "doctype": "Event", "subject": code("Event"), "event_type": "Private",
-        "event_category": "Meeting", "location": location, "send_reminder": 0,
-        "starts_on": as_local(start, zone).replace(tzinfo=None),
-        "ends_on": as_local(end, zone).replace(tzinfo=None),
-    })
-    if reference:
-        event.reference_doctype, event.reference_docname = reference
-    return event.insert()
+from dinext_booking.tests.integration_fixtures import make_event, make_project, token, without_project_messages
 
 
 def move_native_event(event, delta):
@@ -56,11 +40,6 @@ class TestBookingIntegrations(FrappeTestCase):
     def reserve(self, *resources, **options):
         return reservations.create(request(*resources, start=self.start, end=self.end, **options),
                                    token())["bookings"][0]
-
-    def native_project(self, **fields):
-        name = code("Project")
-        return frappe.get_doc({"doctype": "Project", "project_name": name,
-                               "company": self.location.company, **fields}).insert(set_name=name)
 
     def native_asset(self):
         account = frappe.db.get_value("Account", {
@@ -170,6 +149,23 @@ class TestBookingIntegrations(FrappeTestCase):
         self.assertEqual(frappe.db.get_value("DN Booking", booking, "status"), "Cancelled")
         self.assertEqual(frappe.db.get_value("DN Booking", self.reserve(room.name), "status"), "Confirmed")
 
+    def test_INT_04_withdrawing_pending_room_retains_the_existing_meeting_location(self):
+        approver = make_user("Booking Approver")
+        grant(approver.name, self.location.name, "View", "Approve")
+        group = frappe.get_doc({"doctype": "User Group", "name": code("Approvers"),
+                                "user_group_members": [{"user": approver.name}]}).insert()
+        policy = insert("DN Booking Policy", display_name=code("Calendar Approval"),
+                        approval_groups_mode="Set", approval_groups=[{"user_group": group.name}],
+                        rules=[{"setting": "approval_required", "mode": "Set", "value": "true"}])
+        room = make_resource(self.location.name, capabilities=("Calendar",), policy=policy.name)
+        event = make_event(self.start, self.end, location="Original meeting point")
+        booking = self.reserve(room.name, event=event.name)
+        self.assertEqual(frappe.db.get_value("DN Booking", booking, "status"), "Pending Approval")
+        self.assertEqual(bookings.cancel(booking, token(), keep_event=1)["status"], "Cancelled")
+        self.assertFalse(frappe.db.get_value("DN Booking", booking, "event"))
+        event.reload()
+        self.assertEqual((event.status, event.location), ("Open", "Original meeting point"))
+
     def test_AT_10_INT_05_live_project_team_and_per_recipient_access(self):
         self.require_provider("dinext_projects")
         coordinator = make_user("Booking Coordinator", "System Manager")
@@ -178,11 +174,10 @@ class TestBookingIntegrations(FrappeTestCase):
         expired = make_user("Booking User")
         role = frappe.get_doc({"doctype": "Project Role", "role_name": code("Project Role"), "enabled": 1}).insert()
         yesterday = (now_datetime() - timedelta(days=1)).date()
-        project = self.native_project(custom_ts_details=[
-            {"pt_role": role.name, "pt_participant": first.name},
-            {"pt_role": role.name, "pt_participant": second.name},
-            {"pt_role": role.name, "pt_participant": expired.name, "pt_valid_for": yesterday},
+        project, _ = make_project(self.location.company, role=role.name, members=[
+            (first.name, None), (second.name, None), (expired.name, yesterday),
         ])
+        frappe.share.add("Project", project.name, coordinator.name, read=1)
         grant(coordinator.name, self.location.name, "View", "Book for Others")
         grant(first.name, self.location.name, "View", "Book")
         grant(second.name, self.location.name, "View")
@@ -206,7 +201,8 @@ class TestBookingIntegrations(FrappeTestCase):
         grant(second.name, self.location.name, "Book")
         project.reload()
         project.custom_ts_details[2].pt_valid_for = None
-        project.save()
+        with without_project_messages():
+            project.save()
         frappe.set_user(coordinator.name)
         self.assertEqual({entry["id"] for entry in projects.team(project.name)}, {first.name, second.name, expired.name})
         result = reservations.create(data, token())
@@ -220,7 +216,7 @@ class TestBookingIntegrations(FrappeTestCase):
         from dinext_dms.ingestion import ingest
         from dinext_dms.revisions import register_archive
 
-        project = self.native_project()
+        project, _ = make_project(self.location.company)
         notes = frappe.get_doc({"doctype": "Meeting Notes", "project": project.name}).insert(
             set_name=code("Meeting Notes"),
         )
@@ -408,7 +404,7 @@ class TestBookingIntegrations(FrappeTestCase):
         move_native_event(event, hour)
         self.assertEqual(frappe.db.get_value("Event", event.name, "starts_on"), later)
         frappe.delete_doc("Event", event.name)
-        project = self.native_project()
+        project, _ = make_project(self.location.company)
         renamed = code("Project")
         project.project_name = renamed
         project.save()

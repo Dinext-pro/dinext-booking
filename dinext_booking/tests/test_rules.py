@@ -142,15 +142,22 @@ class TestRules(FrappeTestCase):
         finally:
             frappe.set_user("Administrator")
 
-    def test_I18N_05_I18N_08_booking_translation_overrides(self):
+    def test_I18N_05_resolves_the_same_key_in_two_contexts(self):
         frappe.set_user("Administrator")
-        doc=frappe.get_doc({"doctype":"Translation","language":"ru","source_text":"Booking",
-                            "translated_text":"Мои ресурсы","context":"Dinext Booking"}).insert(ignore_permissions=True)
+        key = frappe.generate_hash(length=12)
+        examples = {"Dinext Booking": "Мои ресурсы", "Synthetic workplace": "Кабинеты"}
+        translations = []
         try:
-            self.assertEqual(_("Booking",lang="ru"),"Мои ресурсы")
-            self.assertEqual(_("Booking",lang="en"),"Booking")
+            for context, label in examples.items():
+                doc = frappe.get_doc({"doctype": "Translation", "language": "ru", "source_text": key,
+                                      "translated_text": label, "context": context}).insert(ignore_permissions=True)
+                translations.append(doc.name)
+            self.assertEqual(_(key, lang="ru"), examples["Dinext Booking"])
+            self.assertEqual(_(key, lang="ru", context="Synthetic workplace"), examples["Synthetic workplace"])
+            self.assertEqual(_(key, lang="en"), key)
         finally:
-            frappe.delete_doc("Translation",doc.name,ignore_permissions=True)
+            for name in translations:
+                frappe.delete_doc("Translation", name, ignore_permissions=True)
 
     def test_VIEW_08_VIEW_09_merge_intervals(self):
         start=datetime(2027,1,4,10)

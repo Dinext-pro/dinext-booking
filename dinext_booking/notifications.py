@@ -1,11 +1,14 @@
 """Schedule in-transaction delivery records and dispatch after commit."""
 
 from datetime import timedelta
+from functools import partial
 
 import frappe
 from dinext_booking.i18n import _
 from frappe.translate import get_user_lang
 from frappe.utils import escape_html, get_url
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from .core import change, digest, insert, json_value, now, row, settings, stable_json
 
@@ -26,6 +29,7 @@ EVENT_TEXT = {
 
 
 def notify(recipients, event, key, *, booking=None, payload=None, due_at=None):
+    ready = False
     for user in set(filter(None, recipients)):
         for channel, template in channels(event, user):
             dedupe = digest([key, event, user, channel])
@@ -34,8 +38,18 @@ def notify(recipients, event, key, *, booking=None, payload=None, due_at=None):
             insert("DN Booking Outbox", dedupe_key=dedupe, booking=booking, event=event,
                    recipient=user, channel=channel, status="Pending", next_attempt_at=due_at or now(),
                    payload=stable_json({**(payload or {}), "template": template}))
-    if not due_at or due_at <= now():
-        frappe.enqueue("dinext_booking.notifications.drain", queue="short", enqueue_after_commit=True)
+            ready = True
+    if ready and (not due_at or due_at <= now()):
+        frappe.db.after_commit.add(partial(_enqueue_drain, frappe.enqueue))
+
+
+def _enqueue_drain(enqueue):
+    try:
+        enqueue("dinext_booking.notifications.drain", queue="short")
+    except (RedisConnectionError, RedisTimeoutError, frappe.QueueOverloaded) as exc:
+        if isinstance(exc, frappe.QueueOverloaded):
+            frappe.clear_last_message()
+        frappe.logger("dinext_booking").warning("Booking delivery will be retried by the scheduler.")
 
 
 def channels(event, user):

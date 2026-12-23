@@ -11,7 +11,8 @@ from dinext_common.workflow_approval.engine import WorkflowApprovalConflictError
 from frappe.tests.utils import FrappeTestCase
 
 from dinext_booking import assignments, reservations, waitlist
-from dinext_booking.core import Conflict, change, insert, now, writing
+from dinext_booking.api.v1 import bookings
+from dinext_booking.core import Conflict, change, insert, iso, now, writing
 from dinext_booking.tests.factories import code, grant, make_location, make_policy, make_resource, make_user, request
 from dinext_booking.tests.workflow_fixtures import remove_review_records
 
@@ -173,17 +174,23 @@ class TestConcurrentBooking(FrappeTestCase):
             frappe.db.commit()
         self.assertEqual(frappe.db.count("DN Booking Item", {"resource": resource, "status": "Confirmed"}), 1)
 
-    def test_RACE_07_concurrent_vote_cannot_confirm_expiring_hold(self):
-        user = self.user()
-        approver = self.user("Booking Approver", operations=("View", "Approve"))
+    def review_policy(self, approver, *, requires_check_in=False):
         group = frappe.get_doc({"doctype": "User Group", "name": code("Race approvers"),
                                 "user_group_members": [{"user": approver}]}).insert().name
         self.groups.append(group)
         policy = insert("DN Booking Policy", display_name=code("Race approval"),
                         approval_groups_mode="Set", approval_groups=[{"user_group": group}],
-                        rules=[{"setting": "approval_required", "mode": "Set", "value": "true"}]).name
+                        rules=[{"setting": "approval_required", "mode": "Set", "value": "true"},
+                               {"setting": "requires_check_in", "mode": "Set",
+                                "value": str(requires_check_in).lower()},
+                               {"setting": "allow_cross_day", "mode": "Set", "value": "true"}]).name
         self.policies.append(policy)
-        resource = self.resource(policy=policy)
+        return policy
+
+    def test_RACE_07_concurrent_vote_cannot_confirm_expiring_hold(self):
+        user = self.user()
+        approver = self.user("Booking Approver", operations=("View", "Approve"))
+        resource = self.resource(policy=self.review_policy(approver))
         frappe.set_user(user)
         result = self.create(resource)
         review = frappe.db.get_value("DN Booking Review", {"request": result["request"]}, "name")
@@ -250,3 +257,49 @@ class TestConcurrentBooking(FrappeTestCase):
         self.assertEqual(outcomes[0], outcomes[1])
         self.assertEqual(frappe.db.count("DN Booking Item", {"resource": resource}), 1)
         self.assertEqual(frappe.db.count("DN Booking Command", {"actor": user, "request_id": key}), 1)
+
+    def test_VISIT_07_check_out_races_native_extension_approval(self):
+        user = self.user()
+        approver = self.user("Booking Approver", operations=("View", "Approve"))
+        check_in = make_policy(requires_check_in=True, allow_cross_day=True).name
+        self.policies.append(check_in)
+        resource = self.resource(policy=check_in)
+        review_policy = self.review_policy(approver, requires_check_in=True)
+        clock = now()
+        start = clock.replace(minute=clock.minute // 15 * 15, second=0, microsecond=0)
+        end = start + timedelta(minutes=90)
+        extension = end + timedelta(minutes=30)
+        frappe.set_user(user)
+        with patch("dinext_booking.reservations.now", return_value=start - timedelta(minutes=15)):
+            created = bookings.create(request(resource, start=start, end=end), frappe.generate_hash(length=22))
+        booking = created["bookings"][0]
+        position = bookings.get(booking)["items"][0]["id"]
+        with patch("dinext_booking.attendance.now", return_value=start):
+            bookings.check_in(position, frappe.generate_hash(length=22))
+        frappe.set_user("Administrator")
+        doc = frappe.get_doc("DN Resource", resource)
+        doc.policy = review_policy
+        doc.save(ignore_permissions=True)
+        frappe.set_user(user)
+        result = bookings.extend(booking, iso(extension), frappe.generate_hash(length=22))
+        review = frappe.db.get_value("DN Booking Review", {"request": result["request"]}, "name")
+        task = frappe.db.get_value("Workflow Task", {"reference_doctype": "DN Booking Review",
+                                                   "reference_name": review, "approver": approver}, "name")
+
+        def vote():
+            try:
+                return workflow.vote(task, action="Approve", request_id=frappe.generate_hash(length=22))
+            except WorkflowApprovalConflictError:
+                frappe.db.rollback()
+                return "closed"
+
+        outcomes = self.race((user, lambda: bookings.check_out(position, frappe.generate_hash(length=22))),
+                             (approver, vote))
+        self.assertEqual(outcomes[0], ("ok", {"item": position, "status": "Released"}))
+        decision = frappe.db.get_value("DN Booking Request", result["request"], "status")
+        self.assertIn(decision, ("Approved", "Cancelled"))
+        self.assertEqual(frappe.db.get_value("DN Booking", booking, "proposed_version"), None)
+        self.assertEqual(frappe.db.get_value("DN Booking Item", position, "status"), "Released")
+        self.assertEqual(frappe.db.get_value("DN Booking Item", position, "ends_at"),
+                         extension if decision == "Approved" else end)
+        self.assertEqual(frappe.db.count("DN Booking Item", {"request": result["request"], "status": "Cancelled"}), 1)

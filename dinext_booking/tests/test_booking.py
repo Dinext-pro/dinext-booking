@@ -113,8 +113,10 @@ class BookingTestCase(FrappeTestCase):
             self.place(self.beta.name, doc.name, start=self.slot[1], end=self.slot[1] + timedelta(hours=1))
         self.assertEqual(self.place(self.beta.name, doc.name, start=self.slot[1] + timedelta(minutes=15),
                                     end=self.slot[1] + timedelta(hours=1))["status"], "Confirmed")
-        with self.assertRaises(Conflict):
-            self.place(self.beta.name, doc.name, start=self.slot[1], end=self.slot[0])
+        for end in (self.slot[0], self.slot[1]):
+            with self.subTest(end=end), self.assertRaises(Conflict) as error:
+                self.place(self.beta.name, doc.name, start=self.slot[1], end=end)
+            self.assertEqual(error.exception.code, "INVALID_INTERVAL")
 
     def test_TIME_10_repeated_or_nonexistent_time(self):
         with self.assertRaises(frappe.ValidationError):
@@ -322,7 +324,7 @@ class BookingTestCase(FrappeTestCase):
         self.assertEqual((incident.resource, incident.reported_by, incident.status), (self.desk.name, self.alpha.name, "Open"))
         self.assertEqual(self.place(self.alpha.name, self.desk.name)["status"], "Confirmed")
 
-    def test_AT_25_I18N_07_delivery_retry_keeps_booking_and_uses_recipient_language(self):
+    def test_AT_25_INT_08_INT_10_I18N_07_delivery_retry_keeps_booking_and_uses_recipient_language(self):
         from dinext_booking.i18n import _
 
         russian = make_user("Booking User", lang="ru")

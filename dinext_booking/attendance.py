@@ -26,7 +26,7 @@ def _context(name, user):
 
 
 def check_in(name, user, token=None):
-    _, item, resource = _context(name, user)
+    _booking, item, resource = _context(name, user)
     if token and resource.qr_token != token:
         frappe.throw(_("The code does not match the reserved resource."), frappe.PermissionError)
     if item.status == "Checked In":
@@ -50,7 +50,7 @@ def check_in(name, user, token=None):
 def check_out(name, user):
     from .extensions import abandon_if_pending
 
-    booking, item, _ = _context(name, user)
+    booking, item, _resource = _context(name, user)
     if item.status == "Released":
         return {"item": name, "status": item.status}
     policy = json_value(item.policy_snapshot, expected=dict)

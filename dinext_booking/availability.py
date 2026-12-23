@@ -136,11 +136,12 @@ def covered(start, end, releases):
     return False
 
 
-def snapshot(resource, entry, organizer, *, booking_location=None):
-    if not frappe.db.exists("User", {"name": entry["beneficiary"], "enabled": 1}):
-        frappe.throw(_("The booking recipient is unavailable."))
-    recipient = Access(entry["beneficiary"])
-    scope = locations(resource.booking_location)
+def snapshot(resource, entry, organizer, *, recipient=None, policy=None):
+    if recipient is None:
+        if not frappe.db.exists("User", {"name": entry["beneficiary"], "enabled": 1}):
+            frappe.throw(_("The booking recipient is unavailable."))
+        recipient = organizer if organizer.user == entry["beneficiary"] else Access(entry["beneficiary"])
+    scope = organizer.ancestors(resource.booking_location)
     organizer.require("View", resource.booking_location, resource, ancestors=scope)
     organizer.require("Book" if organizer.user == recipient.user else "Book for Others",
                       resource.booking_location, resource, ancestors=scope)
@@ -150,7 +151,7 @@ def snapshot(resource, entry, organizer, *, booking_location=None):
     if not category.enabled:
         fail("UNAVAILABLE", _("Resource {0} is unavailable."), resource.display_name)
     flags = capabilities(resource.resource_type)
-    policy = effective(resource)
+    policy = effective(resource) if policy is None else policy.copy()
     if organizer.user != recipient.user and ("Group Booking" not in flags or not policy["allow_group"]):
         fail("GROUP_NOT_ALLOWED", _("This resource does not allow booking for others."))
     if entry.get("destination"):
@@ -182,7 +183,10 @@ def item_conflicts(a, b):
 
 def quota_check(planned, *, ignore_versions=(), clock=None):
     clock = clock or now()
-    keys = {doc["beneficiary"] for doc in planned}
+    limits = ("max_active", "no_parallel_key", "max_minutes_day", "max_minutes_week")
+    keys = {doc["beneficiary"] for doc in planned if any(doc["policy_snapshot"][limit] for limit in limits)}
+    if not keys:
+        return
     rows = defaultdict(list)
     for item in query("DN Booking Item", "beneficiary", keys, lock=True, where=lambda t: (
         t.status.isin(ACTIVE_STATES) & (
@@ -194,10 +198,14 @@ def quota_check(planned, *, ignore_versions=(), clock=None):
             item.policy_snapshot = json_value(item.policy_snapshot, expected=dict)
             rows[item.beneficiary].append(item)
     for entry in planned:
+        if entry["beneficiary"] not in keys:
+            continue
         others = rows[entry["beneficiary"]]
         policy = entry["policy_snapshot"]
-        if policy["max_active"] and len(others) >= policy["max_active"]:
-            fail("ACTIVE_LIMIT", _("The recipient's active booking limit has been reached."))
+        if policy["max_active"]:
+            allocations = {line.get("extends_item") or line.get("name") or id(line) for line in others}
+            if len(allocations) >= policy["max_active"]:
+                fail("ACTIVE_LIMIT", _("The recipient's active booking limit has been reached."))
         key = policy["no_parallel_key"]
         if key and any(key == item["policy_snapshot"].get("no_parallel_key") and item_conflicts(item, entry)
                        for item in others):

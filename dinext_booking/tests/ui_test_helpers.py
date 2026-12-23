@@ -3,7 +3,9 @@
 import base64
 import re
 import secrets
+from datetime import timedelta
 from io import BytesIO
+from unittest.mock import patch
 
 import frappe
 from frappe.core.doctype.file.file import insert_managed_file
@@ -13,10 +15,14 @@ from frappe.tests.ui_test_helpers import whitelist_for_tests
 from frappe.utils.password import update_password
 from PIL import Image
 
+from dinext_booking import assignments, reservations
 from dinext_booking.access import Access
 from dinext_booking.core import change, insert, iso, writing
 from dinext_booking.maps import service
-from dinext_booking.tests.factories import code, grant, make_calendar_slot, make_location, make_resource, make_user, map_pdf
+from dinext_booking.policies import WEEKDAYS
+from dinext_booking.tests.factories import (
+    code, grant, make_calendar_slot, make_location, make_policy, make_resource, make_user, map_pdf, request,
+)
 
 
 def _test_context():
@@ -103,6 +109,11 @@ def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, 
                booking_location=site.name, resource=extra.name, effect="Deny", enabled=1)
     grant(analyst.name, site.name, "Book")
     analyst.add_roles("Booking User")
+    building_policy = make_policy(buffer_before=12, buffer_after=15)
+    booking_policy = make_policy(buffer_before=0)
+    building.default_policy = building_policy.name
+    building.save(ignore_permissions=True)
+    desk.policy = booking_policy.name
     group = frappe.get_doc({
         "doctype": "User Group", "name": code("Group"),
         "user_group_members": [{"user": user.name} for user in (restricted, portal)],
@@ -126,12 +137,14 @@ def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, 
             resource.display_name = "Lab " + resource.display_name
         resource.append("features", {"feature": feature.name, "value": volume})
         resource.save(ignore_permissions=True)
+    report_place, report_policy, report_day = _utilization_fixture(building.name, analyst.name)
     return {
         "analyst": analyst.name, "russian": russian.name, "group": group.name,
         "building": building.name, "empty": empty.name, "closed": closed.name,
         "hidden_resource": hidden.name, "hidden_label": hidden.display_name, "closed_plan": hidden_plan,
         "hidden_file_id": hidden_background.name, "hidden_file_path": hidden_background.file_url,
-        "cleanup_locations": [empty.name, closed.name, building.name],
+        "cleanup_locations": [empty.name, closed.name, report_place, building.name],
+        "cleanup_policies": [building_policy.name, booking_policy.name, report_policy],
         "feature": feature.name, "feature_label": feature.display_name, "feature_uom": feature.uom,
         "resource_type": desk.resource_type,
         "type_label": frappe.db.get_value("DN Resource Type", desk.resource_type, "display_name"),
@@ -139,7 +152,40 @@ def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, 
         "small": small.name, "low_volume": low_volume.name, "different_name": different_name.name,
         "other_type": other_type.resource_type, "other_resource": other_type.name,
         "other_label": other_type.display_name,
+        "building_policy": building_policy.display_name, "resource_policy": booking_policy.display_name,
+        "report_place": report_place, "report_day": report_day,
     }, [desk, extra, small, low_volume, different_name, other_type]
+
+
+def _utilization_fixture(building, analyst):
+    lab = make_location(parent=building)
+    grant(analyst, lab.name, "Book", "View Reports")
+    start = make_calendar_slot()[0] - timedelta(days=3)
+    policy = insert(
+        "DN Booking Policy", display_name=code("Policy"), opening_mode="Set",
+        hours=[{"weekday": WEEKDAYS[start.weekday()], "opens_at": "09:00:00", "closes_at": "17:00:00"}],
+    )
+    first = make_resource(lab.name, policy=policy.name)
+    resources = [first, *(make_resource(lab.name, category=first.resource_type, policy=policy.name) for _ in range(9))]
+    for resource in resources[8:]:
+        assignments.close_scope("Administrator", lab.name, resource.name, iso(start - timedelta(hours=1)),
+                                iso(start + timedelta(hours=7)), "Synthetic report closure")
+    with (patch("dinext_booking.reservations.now", return_value=start - timedelta(hours=1)),
+          patch("dinext_booking.notifications.channels", return_value=[])):
+        try:
+            frappe.set_user(analyst)
+            result = reservations.create(
+                request(*(resource.name for resource in resources[:8]), start=start, end=start + timedelta(hours=4)),
+                frappe.generate_hash(length=22),
+            )
+        finally:
+            frappe.set_user("Administrator")
+    version = frappe.db.get_value("DN Booking", result["bookings"][0], "active_version")
+    for item in reservations.version_items(version):
+        change("DN Booking Item", item.name, status="Completed", checked_in_at=start,
+               completed_at=start + timedelta(hours=3))
+    _publish_fixture(lab.name, resources)
+    return lab.name, policy.name, start.date().isoformat()
 
 
 def revoke_membership(data):
@@ -177,6 +223,10 @@ def cleanup(data):
     feature_label = frappe.db.get_value("DN Resource Feature", data["feature"], "display_name") if data.get("feature") else None
     if feature_label and not feature_label.startswith("_Test Booking Sample volume "):
         frappe.throw("Refusing to remove a characteristic outside the synthetic fixture.", frappe.PermissionError)
+    for policy in data.get("cleanup_policies", []):
+        policy_name = frappe.db.get_value("DN Booking Policy", policy, "display_name")
+        if policy_name and not policy_name.startswith("_Test Booking Policy "):
+            frappe.throw("Refusing to remove a policy outside the synthetic fixture.", frappe.PermissionError)
 
     # Frappe commits when it removes sessions. Finish this before deleting fixture records.
     for user in users:
@@ -198,6 +248,7 @@ def cleanup(data):
             ("DN Booking", {"name": ("in", pending)}),
             ("DN Booking Grant", {"booking_location": ("in", locations)}),
             ("DN Waitlist Entry", {"booking_location": ("in", locations)}),
+            ("DN Closure", {"booking_location": ("in", locations)}),
         ):
             if pending or "booking" not in filters:
                 frappe.db.delete(doctype, filters)
@@ -225,6 +276,8 @@ def cleanup(data):
             remove_doc("User Group", data["group"])
         if data.get("feature"):
             remove_doc("DN Resource Feature", data["feature"])
+        for policy in data.get("cleanup_policies", []):
+            remove_doc("DN Booking Policy", policy)
         for user in users:
             remove_doc("User", user)
     return True

@@ -51,7 +51,7 @@ def expand(who, data, rule, exceptions=None, skip_holidays=False):
     resources = [frappe.get_doc("DN Resource", i["resource"]) for i in item["items"]]
     policies = []
     for resource, entry in zip(resources, item["items"]):
-        _, policy, flags = snapshot(resource, entry, scope)
+        _recipient, policy, flags = snapshot(resource, entry, scope)
         if not policy["allow_series"] or "Recurrence" not in flags:
             fail("SERIES_NOT_ALLOWED", _("This resource does not allow recurring bookings."))
         policies.append(policy)
@@ -116,7 +116,7 @@ def create(who, request_id, data, rule, exceptions=None, skip_holidays=False):
 
 def update(who, request_id, booking, mode, data=None, cancel=False):
     from .reservations import cancel_booking
-    source, _, _ = require_booking(who, booking, mutate=True)
+    source = require_booking(who, booking, mutate=True)[0]
     if not source.series or mode not in ("one", "future", "all"):
         fail("SERIES_SCOPE", _("Select a booking and an edit scope for its series."))
     docs = frappe.get_all("DN Booking", filters={

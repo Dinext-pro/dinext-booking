@@ -1,11 +1,12 @@
 import subprocess
 import sys
+from io import BytesIO
 
 import frappe
 from dinext_booking.i18n import _
 from frappe.core.doctype.file.file import insert_managed_file
 from PIL import Image
-from io import BytesIO
+from pypdf.errors import PdfReadError
 
 from dinext_booking.core import change, fail, insert, json_value, now, row, save, settings, stable_json
 from dinext_booking.catalog import capabilities, location_tree, visible_resources
@@ -14,12 +15,13 @@ from .geometry import check_geometry, validate_interactive_overlap
 
 PUBLISHED = "Published"
 DRAFT = "Draft"
+OBJECT_FIELDS = (
+    "object_key", "resource", "zone", "shape", "x", "y", "width", "height", "rotation", "label", "layer_key",
+)
 
 
 def _project(shape):
-    data = {key: shape.get(key) for key in (
-        "object_key", "resource", "zone", "shape", "x", "y", "width", "height", "rotation", "label", "layer_key"
-    )}
+    data = {key: shape.get(key) for key in OBJECT_FIELDS}
     data["points"] = json_value(shape.get("points") or "[]", expected=list)
     data["label"] = _(data["label"], context="Dinext Booking plan label") if data.get("label") else ""
     return data
@@ -62,7 +64,23 @@ def plan_projection(doc, scope, *, editor=False):
 def published(scope, profile):
     scope.require("View", profile)
     name = frappe.db.get_value("DN Booking Location", profile, "active_floor_plan")
-    return plan_projection(frappe.get_doc("DN Floor Plan", name), scope) if name else None
+    if not name:
+        return None
+    plan = _read_plan(name, "display_name", "revision", "width", "height", "schema_version", "processing_state")
+    children = {"parent": name, "parenttype": "DN Floor Plan"}
+    plan.objects = frappe.get_all("DN Plan Object", filters={**children, "parentfield": "objects"},
+                                  fields=[*OBJECT_FIELDS, "points"], order_by="idx asc")
+    plan.layers = frappe.get_all("DN Plan Layer", filters={**children, "parentfield": "layers"},
+                                 fields=["layer_key", "label", "sort_order", "visible"], order_by="idx asc")
+    return plan_projection(plan, scope)
+
+
+def _read_plan(name, *fields):
+    plan = frappe.db.get_value("DN Floor Plan", name, ["name", "booking_location", "status", "background_file", *fields],
+                               as_dict=True)
+    if not plan:
+        frappe.throw(_("The requested plan is unavailable."), frappe.DoesNotExistError)
+    return plan
 
 
 def drafts(scope, profile):
@@ -158,8 +176,11 @@ def upload(scope, name, revision, upload_file, page):
     content = upload_file.stream.read(limit + 1)
     if not content or len(content) > limit:
         frappe.throw(_("The background file exceeds the upload limit."))
-    file = insert_managed_file(filename=upload_file.filename, content=content,
-                               attached_to_doctype=doc.doctype, attached_to_name=doc.name)
+    try:
+        file = insert_managed_file(filename=upload_file.filename, content=content,
+                                   attached_to_doctype=doc.doctype, attached_to_name=doc.name)
+    except PdfReadError:
+        frappe.throw(_("The background could not be processed."))
     doc.source_file = file.name
     doc.source_page = page
     doc.processing_state = "Pending"
@@ -219,7 +240,7 @@ def publish(scope, name, revision, *, restore=False):
 
 
 def get_background(scope, name, editor=False):
-    doc = frappe.get_doc("DN Floor Plan", name)
+    doc = _read_plan(name)
     if editor:
         scope.require("Edit Map", doc.booking_location)
     else:

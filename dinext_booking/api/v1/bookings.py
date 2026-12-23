@@ -46,7 +46,7 @@ def _view(user, booking, items):
 @frappe.whitelist(methods=["GET"])
 def get(booking: str):
     who = actor()
-    doc, items, _ = reservations.require_booking(who, booking)
+    doc, items, _is_manager = reservations.require_booking(who, booking)
     result = _view(who, doc, items)
     if not result["items"] and items:
         frappe.throw(_("You no longer have access to this booking."), frappe.PermissionError)

@@ -11,7 +11,7 @@ from dinext_booking.core import iso
 from dinext_booking.integrations import projects
 from dinext_booking.tests import ui_test_helpers
 from dinext_booking.tests.factories import code, make_calendar_slot, make_resource, request
-from dinext_booking.tests.test_integrations import make_event, token
+from dinext_booking.tests.integration_fixtures import make_event, make_project, token
 
 
 @whitelist_for_tests(methods=["POST"])
@@ -22,18 +22,19 @@ def seed():
     conflict = make_resource(location, category=room.resource_type)
     team_rooms = [make_resource(location, category=room.resource_type) for _ in range(2)]
     start, end = make_calendar_slot()
-    project = role = None
+    project = role = notes = None
+    project_booking = None
+    workers = []
     if projects.enabled():
         role = frappe.get_doc({"doctype": "Project Role", "role_name": code("Project Role"), "enabled": 1}).insert()
-        name = code("Project")
-        project = frappe.get_doc({
-            "doctype": "Project", "project_name": name,
-            "company": frappe.db.get_value("DN Booking Location", location, "company"),
-            "custom_ts_details": [
-                {"pt_role": role.name, "pt_participant": fixture[key]} for key in ("portal", "restricted")
-            ],
-        }).insert(set_name=name)
+        company = frappe.db.get_value("DN Booking Location", location, "company")
+        project, workers = make_project(company, role=role.name,
+                                        members=[(fixture[key], None) for key in ("portal", "restricted")])
         frappe.share.add("Project", project.name, fixture["editor"], read=1)
+        notes = frappe.get_doc({"doctype": "Meeting Notes", "project": project.name}).insert(
+            set_name=code("Meeting Notes"),
+        )
+        frappe.share.add("Meeting Notes", notes.name, fixture["editor"], read=1)
     try:
         frappe.set_user(fixture["editor"])
         meeting = make_event(start, end)
@@ -43,6 +44,11 @@ def seed():
                                          token())["bookings"][0]
             hour = timedelta(hours=1)
             reservations.create(request(conflict.name, start=start + hour, end=end + hour), token())
+            if project:
+                project_booking = reservations.create(
+                    request(team_rooms[0].name, start=start + hour, end=end + hour, project=project.name), token(),
+                )["bookings"][0]
+                projects.link_meeting(project_booking, notes.name)
 
         frappe.set_user(fixture["portal"])
         with (patch("frappe.enqueue"), patch.object(notifications, "channels", return_value=[("Email", None)])):
@@ -66,7 +72,8 @@ def seed():
         "team_rooms": [resource.display_name for resource in team_rooms],
         "events": [meeting.name, move_meeting.name], "move_subject": move_meeting.subject,
         "linked_booking": linked, "retry_booking": for_retry, "project": project.name if project else None,
-        "project_role": role.name if role else None, "starts_at": iso(start),
+        "project_role": role.name if role else None, "workers": workers, "starts_at": iso(start),
+        "notes": notes.name if notes else None, "project_booking": project_booking,
     }
 
 
@@ -92,6 +99,21 @@ def cleanup(data):
         frappe.throw("The project does not belong to the synthetic booking fixture.", frappe.PermissionError)
     if role and not role.startswith("_Test Booking Project Role "):
         frappe.throw("The role does not belong to the synthetic booking fixture.", frappe.PermissionError)
+    workers = data["workers"]
+    for name in workers:
+        user = frappe.db.get_value("Worker", name, "wuser")
+        if user and (user not in users or not name.startswith("_Test Booking Worker ")):
+            frappe.throw("The worker does not belong to the synthetic booking fixture.", frappe.PermissionError)
+    notes = data.get("notes")
+    booking = data.get("project_booking")
+    if notes:
+        if not notes.startswith("_Test Booking Meeting Notes ") or not frappe.db.exists(
+            "Meeting Notes", {"name": notes, "project": project},
+        ):
+            frappe.throw("These notes do not belong to the synthetic booking fixture.", frappe.PermissionError)
+        if booking and frappe.db.exists("DN Booking", {"name": booking, "organizer": fixture["editor"], "project": project}):
+            frappe.db.delete("DN Booking Meeting Link", {"booking": booking, "meeting_notes": notes})
+        frappe.delete_doc("Meeting Notes", notes, ignore_permissions=True)
     ui_test_helpers.cleanup(fixture)
     if frappe.db.exists("DN Booking Location", location):
         frappe.throw("The synthetic booking fixture could not be removed.")
@@ -102,4 +124,7 @@ def cleanup(data):
     for doctype, name in (("Project", project), ("Project Role", role)):
         if name and frappe.db.exists(doctype, name):
             frappe.delete_doc(doctype, name, ignore_permissions=True)
+    for name in workers:
+        if frappe.db.exists("Worker", name):
+            frappe.delete_doc("Worker", name, ignore_permissions=True)
     return True

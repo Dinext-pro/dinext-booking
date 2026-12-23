@@ -62,7 +62,7 @@ it("VIEW-01 retains the chosen location, interval and filters between map, list 
     chooseSlot();
     type().select(data.resource_type);
     search().type("Lab");
-    minimum().type("6");
+    minimum().clear().type("6");
     feature().type("2.5");
     freeOnly().check();
     cy.get(SHAPES).should("have.length", 2);
@@ -95,7 +95,7 @@ it("VIEW-02 intersects availability, type, name, capacity and characteristic fil
     view("List");
     type().select(data.resource_type);
     search().type("Lab");
-    minimum().type("6");
+    minimum().clear().type("6");
     feature().type("2.5");
     freeOnly().check();
     cy.get(LIST).should("have.length", 1).and("contain", data.label);
@@ -137,6 +137,9 @@ it("VIEW-04 rereads occupancy after a reconnect that missed the booking update",
     chooseSlot(4);
     cy.wait("@slot").its("response.statusCode").should("eq", 200);
     cy.get(SHAPES).first().should("have.attr", "aria-label", data.label + " · Free");
+    if (Cypress.env("desktopSmoke")) {
+        cy.window().its("frappe.realtime.socket.connected").should("eq", true);
+    }
     let liveSocket;
     cy.window().its("frappe.realtime.socket").then(socket => {
         liveSocket = socket.connected;
@@ -264,11 +267,11 @@ it("ACL-09 enforces one location boundary across projections, native documents, 
     deny("/api/resource/File/" + encodeURIComponent(data.hidden_file_id));
     deny(data.hidden_file_path);
     cy.call(API + "reports.summary", reportFilters(data.closed)).its("status").should("eq", 403);
-    const params = {report_name: "Resource Utilization", filters: reportFilters(data.closed)};
+    const params = {report_name: "Resource Utilization", filters: JSON.stringify(reportFilters(data.closed))};
     cy.call("frappe.desk.query_report.run", params).its("status").should("eq", 403);
     cy.call("frappe.desk.query_report.export_query", {...params, file_format_type: "CSV"})
         .its("status").should("eq", 403);
-    cy.call("frappe.desk.query_report.run", {...params, filters: reportFilters(data.location)})
+    cy.call("frappe.desk.query_report.run", {...params, filters: JSON.stringify(reportFilters(data.location))})
         .its("body.message.result").should(rows => {
             expect(rows.map(row => row.label)).to.include(data.label).and.not.to.include(data.report_denied_label);
         });
@@ -344,6 +347,45 @@ it("CFG-06 shows a configurable characteristic with its unit and matches its typ
         });
 });
 
+it("CFG-08 displays the effective values and the sources of building and resource overrides", () => {
+    cy.login(data.editor, data.password);
+    page();
+    cy.get(SHAPES).first().click();
+    cy.contains("button", "Effective policy").click();
+    cy.contains(".dn-policy dt", /^buffer_before$/).next("dd").within(() => {
+        cy.get("span").should("have.text", "0");
+        cy.get("small").should("contain", data.resource_policy);
+    });
+    cy.contains(".dn-policy dt", /^buffer_after$/).next("dd").within(() => {
+        cy.get("span").should("have.text", "15");
+        cy.get("small").should("contain", data.building_policy);
+    });
+});
+
+it("AT-23 shows 50% planned and 37.5% recorded utilization across ten configured resources", () => {
+    cy.login(data.analyst, data.password);
+    cy.visit("/app/booking-operations");
+    cy.get('[data-cy="operations-location"]').select(data.report_place);
+    cy.get('[data-cy="operations-report"]').select("usage");
+    cy.contains("label", "From Date").find("input").clear().type(data.report_day);
+    cy.contains("label", "To Date").find("input").clear().type(data.report_day);
+    cy.contains("button", "Show report").click();
+    cy.get(".dn-operating tbody tr").should(rows => {
+        expect(rows).to.have.length(10);
+        const entries = [...rows].map(row => [...row.querySelectorAll("td")].map(cell => cell.textContent.trim()));
+        expect(entries.filter(entry => entry.join(",") === "480,50%,37.5%")).to.have.length(8);
+        expect(entries.filter(entry => entry.join(",") === "0,—,—")).to.have.length(2);
+    });
+    cy.call(API + "reports.summary", {
+        location: data.report_place, from_date: data.report_day, to_date: data.report_day,
+    }).its("body.message").should(rows => {
+        const sum = field => rows.reduce((total, row) => total + row[field], 0);
+        expect(sum("capacity")).to.eq(3840);
+        expect(sum("planned")).to.eq(1920);
+        expect(sum("recorded")).to.eq(1440);
+    });
+});
+
 it("I18N-06 keeps concurrent English and Russian sessions localized in portal, Desk and reports", () => {
     function useLocale(user, heading, show, capacity, error) {
         cy.login(user, data.password);
@@ -351,7 +393,8 @@ it("I18N-06 keeps concurrent English and Russian sessions localized in portal, D
         cy.contains(".dn-booking h1", heading).should("be.visible");
         cy.call(API + "maps.get_published", {location: data.closed}).then(response => {
             expect(response.status).to.eq(403);
-            expect(JSON.stringify(response.body)).to.include(error);
+            const messages = JSON.parse(response.body._server_messages).map(message => JSON.parse(message).message);
+            expect(messages.join(" ")).to.include(error);
         });
         page("/app/resource-booking");
         cy.contains(".dn-booking h1", heading).should("be.visible");
@@ -362,7 +405,7 @@ it("I18N-06 keeps concurrent English and Russian sessions localized in portal, D
     cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie).to.exist; cy.wrap(cookie.value, {log: false}).as("englishSid"); });
     useLocale(data.russian, "Бронирование ресурсов", "Показать отчёт", "Доступно минут", "У вас нет доступа");
     cy.get("@englishSid").then(english => {
-        cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie.value).not.to.eq(english); });
+        cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie.value === english).to.eq(false); });
         cy.login(data.analyst, data.password);
         cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie.value === english).to.eq(true); });
     });

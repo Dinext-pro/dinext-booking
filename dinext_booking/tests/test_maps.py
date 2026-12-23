@@ -63,7 +63,10 @@ class TestMaps(FrappeTestCase):
     def test_MAP_02_corrupt_background_cannot_be_published(self):
         location = make_location()
         scope, draft = self.draft(location.name, ready=False)
-        upload = SimpleNamespace(filename="broken.pdf", stream=BytesIO(b"%PDF-1.7\ninvalid document"))
+        bad_pdf = SimpleNamespace(filename="broken.pdf", stream=BytesIO(b"%PDF-1.7\ninvalid document"))
+        with self.assertRaisesRegex(frappe.ValidationError, "background could not be processed"):
+            service.upload(scope, draft["id"], draft["revision"], bad_pdf, 1)
+        upload = SimpleNamespace(filename="broken.png", stream=BytesIO(b"Invalid PNG image"))
         with patch("dinext_booking.maps.service.frappe.enqueue") as enqueue:
             result = service.upload(scope, draft["id"], draft["revision"], upload, 1)
         self.assertEqual(result["processing_state"], "Pending")

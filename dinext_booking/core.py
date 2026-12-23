@@ -128,7 +128,15 @@ def row(doctype, name, *, required=True):
 
 
 def lock_many(doctype, names):
-    return {name: row(doctype, name) for name in sorted(set(filter(None, names)))}
+    names = sorted(set(filter(None, names)))
+    if not names:
+        return {}
+    table = frappe.qb.DocType(doctype)
+    query = frappe.qb.from_(table).select("*").where(table.name.isin(names)).orderby(table.name).for_update()
+    records = query.run(as_dict=True)
+    if len(records) != len(names):
+        frappe.throw(_("The requested record is unavailable."), frappe.DoesNotExistError)
+    return {record.name: record for record in records}
 
 
 def insert(doctype, **values):

@@ -72,6 +72,7 @@
   .dn-record header { display:flex; justify-content:space-between; gap:.5rem; }
   .dn-features,.dn-policy { display:grid; grid-template-columns:auto 1fr; gap:.2rem .45rem; word-break:break-word; }
   .dn-features dd,.dn-policy dd { margin:0; }
+  .dn-policy dd small { display:block; color:var(--dn-muted); }
   .dn-editor-layout { display:grid; grid-template-columns:minmax(145px,190px) minmax(0,1fr) minmax(155px,230px); gap:.75rem; }
   .dn-editor-tools,.dn-editor-inspector,.dn-editor-canvas { padding:.65rem; display:flex; flex-direction:column; gap:.55rem; }
   .dn-editor-buttons,.dn-position { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin-bottom:.5rem; }

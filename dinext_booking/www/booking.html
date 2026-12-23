@@ -2,7 +2,7 @@
 
 {% block title %}{{ _("Booking") }}{% endblock %}
 {% block page_content %}
-<div id="dinext-booking-portal" data-csrf="{{ booking_csrf | e }}"></div>
+<div id="dinext-booking-portal" data-csrf="{{ booking_csrf | e }}" data-booking-initial='{{ booking_initial | tojson }}'></div>
 {% endblock %}
 {% block style %}
 <link rel="stylesheet" href="{{ bundled_asset('dinext_booking.bundle.css') }}">
