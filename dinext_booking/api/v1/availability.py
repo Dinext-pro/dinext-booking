@@ -6,9 +6,11 @@ from dinext_booking.i18n import _
 
 from dinext_booking import availability as av
 from dinext_booking.access import Access
-from dinext_booking.catalog import capabilities, project_resource, visible_resources
+from dinext_booking.catalog import capabilities, project_resource, project_resource_type, visible_resources
 from dinext_booking.core import actor, fail, from_input, iso, json_value
 from dinext_booking.policies import check_window, effective_many, location_timezone
+
+STATES_BY_REASON = {"BUSY": "busy", "HELD": "held", "OFFERED": "held", "ASSIGNED": "assigned", None: "free"}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -19,19 +21,27 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
     if not start < end or end - start > timedelta(days=31):
         fail("INVALID_INTERVAL", _("Choose a valid availability period of up to 31 days."))
     resources = visible_resources(scope, location, resource_type)
+    result = {"timezone": zone, "starts_at": iso(start), "ends_at": iso(end), "resources": []}
+    if not resources:
+        return result
     location_scopes = {place: scope.ancestors(place) for place in {r.booking_location for r in resources}}
     policies = effective_many(resources, location_scopes)
-    before = max((p["buffer_before"] for p in policies.values()), default=0)
-    after = max((p["buffer_after"] for p in policies.values()), default=0)
-    occupancy = av.Occupancy(resources, start - timedelta(minutes=before), end + timedelta(minutes=after),
-                            location_scope=location_scopes)
+    buffers = {(p["buffer_before"], p["buffer_after"]) for p in policies.values()}
+    intervals = {(before, after): (start - timedelta(minutes=before), end + timedelta(minutes=after))
+                 for before, after in buffers}
+    occupancy = av.Occupancy(resources, min(left for left, _ in intervals.values()),
+                            max(right for _, right in intervals.values()), location_scope=location_scopes)
+    categories = {name: project_resource_type(name) for name in {r.resource_type for r in resources}}
+    bookable = scope.permitted_resources("Book", resources)
+    occupant_resources = scope.permitted_resources("View Occupants", resources)
+    occupant_places = {r.booking_location for r in resources if r.name in occupant_resources}
+    occupant_places = {place for place in occupant_places if scope.in_occupant_scope(place)}
     holiday_cache, window_reasons = {}, {}
-    result = []
     for r in resources:
         policy = policies[r.name]
-        left, right = start - timedelta(minutes=policy["buffer_before"]), end + timedelta(minutes=policy["buffer_after"])
+        left, right = intervals[policy["buffer_before"], policy["buffer_after"]]
         reason = occupancy.reason(r, scope, left, right)
-        position = list(occupancy.active_positions(r.name, left, right))
+        position = list(occupancy.active_positions(r.name, left, right)) if occupancy.positions.get(r.name) else ()
         if not reason:
             key = id(policy)
             if key not in window_reasons:
@@ -49,15 +59,15 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
         status = ("mine" if any(p.beneficiary == scope.user and p.status != "Held" for p in position) else
                   "partial" if reason == "BUSY" and position and all(
                       p.busy_from > left or p.busy_until < right for p in position
-                  ) else {"BUSY": "busy", "HELD": "held", "OFFERED": "held", "ASSIGNED": "assigned",
-                          None: "free"}.get(reason, "unavailable"))
-        data = {**project_resource(r, scope), "state": status, "reason": reason}
-        if scope.names_visible(r):
+                  ) else STATES_BY_REASON.get(reason, "unavailable"))
+        data = project_resource(r, scope, category=categories[r.resource_type], can_book=r.name in bookable)
+        data.update(state=status, reason=reason)
+        if r.name in occupant_resources and r.booking_location in occupant_places:
             data["occupants"] = [frappe.db.get_value("User", who, "full_name") for who in sorted({
                 p.beneficiary for p in position if p.status in ("Confirmed", "Checked In") and scope.same_occupant_scope(r, p.beneficiary)
             })]
-        result.append(data)
-    return {"timezone": zone, "starts_at": iso(start), "ends_at": iso(end), "resources": result}
+        result["resources"].append(data)
+    return result
 
 
 @frappe.whitelist(methods=["GET"])

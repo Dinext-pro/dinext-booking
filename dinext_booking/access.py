@@ -110,17 +110,34 @@ class Access:
         if not self.can(operation, location, resource, ancestors=ancestors):
             frappe.throw(_("You do not have access to this operation or location."), frappe.PermissionError)
 
+    def permitted_resources(self, operation, resources):
+        if not resources or not self.user or self.user == "Guest":
+            return set()
+        if self.operations is not None and operation not in self.operations:
+            return set()
+        rules = [rule for rule in self.grants if rule.operation == operation]
+        if any(rule.valid_from or rule.valid_until for rule in rules):
+            return {resource.name for resource in resources if self.can(operation, resource.booking_location, resource)}
+
+        explicit = {rule.resource for rule in rules if rule.resource}
+        decisions, permitted = {}, set()
+        for resource in resources:
+            key = (resource.booking_location, resource.resource_type, resource.name if resource.name in explicit else None)
+            if key not in decisions:
+                decisions[key] = self.can(operation, resource.booking_location, resource)
+            if decisions[key]:
+                permitted.add(resource.name)
+        return permitted
+
     def names_visible(self, resource):
-        profile = frappe.get_cached_doc("DN Booking Location", resource.booking_location)
-        if not self.can("View Occupants", profile.name, resource):
-            return False
+        return (self.can("View Occupants", resource.booking_location, resource)
+                and self.in_occupant_scope(resource.booking_location))
+
+    def in_occupant_scope(self, location):
+        profile = frappe.get_cached_doc("DN Booking Location", location)
         if profile.privacy_mode == "Allowed Groups":
             return profile.occupant_group in self.subjects["User Group"]
         return profile.privacy_mode == "Internal Team" and profile.company in self.subjects.get("Company", ())
 
     def same_occupant_scope(self, resource, other_user):
-        profile = frappe.get_cached_doc("DN Booking Location", resource.booking_location)
-        other = Access(other_user)
-        if profile.privacy_mode == "Allowed Groups":
-            return profile.occupant_group in other.subjects["User Group"]
-        return profile.privacy_mode == "Internal Team" and profile.company in other.subjects.get("Company", ())
+        return Access(other_user).in_occupant_scope(resource.booking_location)

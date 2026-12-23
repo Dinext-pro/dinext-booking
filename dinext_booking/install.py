@@ -24,6 +24,7 @@ ROLE_ACTIONS = {
 
 INDEXES = (
     ("DN Booking Item", ("resource", "status", "busy_from", "busy_until"), "dn_item_resource_window"),
+    ("DN Booking Item", ("resource", "status", "busy_until", "busy_from"), "dn_item_resource_busy_end"),
     ("DN Booking Item", ("beneficiary", "status", "starts_at"), "dn_item_recipient_window"),
     ("DN Booking Item", ("version",), "dn_item_version"),
     ("DN Booking Version", ("booking", "version_number"), "dn_booking_version", True),

@@ -14,6 +14,9 @@ from .policies import as_local, check_window, effective, locations
 ACTIVE_STATES = ("Held", "Confirmed", "Checked In", "Issued", "Overdue")
 CUSTODY = ("Issued", "Overdue")
 BUFFER_STATES = ("Released", "Returned", "Completed")
+TIMED_STATES = tuple(status for status in ACTIVE_STATES + BUFFER_STATES if status not in CUSTODY)
+POSITION_FIELDS = ("name", "resource", "booking", "version", "beneficiary", "status", "hold_until",
+                   "busy_from", "busy_until")
 ASSET_UNAVAILABLE = {"In Maintenance", "Out of Order", "Sold", "Scrapped"}
 
 
@@ -44,11 +47,12 @@ class Occupancy:
         }
         keys = self.resources.keys()
         places = {l.name for layer in self.scope.values() for l in layer}
-        for item in query("DN Booking Item", "resource", keys, lock=lock, where=lambda t: (
-            t.status.isin(ACTIVE_STATES + BUFFER_STATES) & (
-                t.status.isin(CUSTODY) | ((t.busy_from < end) & (t.busy_until > start))
-            )
-        )):
+        timed = query("DN Booking Item", "resource", keys, POSITION_FIELDS, lock=lock, where=lambda t: (
+            t.status.isin(TIMED_STATES) & (t.busy_from < end) & (t.busy_until > start)
+        ))
+        custody = query("DN Booking Item", "resource", keys, POSITION_FIELDS, lock=lock,
+                        where=lambda t: t.status.isin(CUSTODY))
+        for item in [*timed, *custody]:
             self.positions[item.resource].append(item)
         for closure in query("DN Closure", "booking_location", places, lock=lock, where=lambda t: (
             (t.enabled == 1) & (t.starts_at < end) & (t.ends_at > start)

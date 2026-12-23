@@ -11,7 +11,10 @@ from .policies import effective, location_timezone, locations
 
 
 def capabilities(name):
-    doc = frappe.get_cached_doc("DN Resource Type", name)
+    return _capabilities(frappe.get_cached_doc("DN Resource Type", name))
+
+
+def _capabilities(doc):
     return frozenset(row.capability for row in doc.capabilities) if doc.enabled else frozenset()
 
 
@@ -59,16 +62,22 @@ def project_feature(feature):
             "filterable": bool(feature.filterable), "options": feature.options}
 
 
-def project_resource(resource, scope=None, *, feature_specs=None, feature_values=()):
+def project_resource_type(name):
+    category = frappe.get_cached_doc("DN Resource Type", name)
+    return {"type_label": _(category.display_name, context="Dinext Booking resource types"),
+            "capabilities": sorted(_capabilities(category))}
+
+
+def project_resource(resource, scope=None, *, feature_specs=None, feature_values=(), category=None, can_book=None):
     scope = scope or Access(actor())
-    category = frappe.get_cached_doc("DN Resource Type", resource.resource_type)
+    category = category if category is not None else project_resource_type(resource.resource_type)
     result = {
         "id": resource.name, "code": resource.resource_code,
         "label": _(resource.display_name, context=f"Dinext Booking resource {resource.name}"),
-        "type": resource.resource_type, "type_label": _(category.display_name, context="Dinext Booking resource types"),
+        "type": resource.resource_type, "type_label": category["type_label"],
         "location": resource.booking_location, "capacity": resource.capacity or 0,
-        "capabilities": sorted(capabilities(resource.resource_type)),
-        "can_book": scope.can("Book", resource.booking_location, resource),
+        "capabilities": list(category["capabilities"]),
+        "can_book": scope.can("Book", resource.booking_location, resource) if can_book is None else can_book,
     }
     if feature_specs is not None:
         result["features"] = [
@@ -137,7 +146,9 @@ def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=
     records = frappe.get_all("DN Resource", filters=filters, fields=fields, order_by="display_name asc")
     enabled = {category for category in {r.resource_type for r in records}
                if frappe.get_cached_value("DN Resource Type", category, "enabled")}
-    visible = [r for r in records if r.resource_type in enabled and scope.can("View", r.booking_location, r)]
+    candidates = [resource for resource in records if resource.resource_type in enabled]
+    permitted = scope.permitted_resources("View", candidates)
+    visible = [resource for resource in candidates if resource.name in permitted]
     return visible[:limit] if limit else visible
 
 
