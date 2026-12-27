@@ -20,3 +20,7 @@ Open **Booking Settings** in Desk. Grant the appropriate Booking roles and confi
 Optional app integrations depend on what is installed and enabled on the site. See [configuration and operations](docs/configuration.md).
 
 Licensed under GPL-3.0.
+
+## Booking emails
+
+The Email channel uses the recipient's language for standard messages and for rendering the Email Template selected in the booking rule. Dinext Common looks up each shipped phrase in the recipient language, the site language, and English. In a custom template, use `_()` for a translatable phrase and `{{ message }}` for the localized booking message. The template also receives `booking_url` and `recipient`.

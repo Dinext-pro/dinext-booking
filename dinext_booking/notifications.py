@@ -4,7 +4,8 @@ from datetime import timedelta
 from functools import partial
 
 import frappe
-from dinext_booking.i18n import _
+from dinext_common.email_localization import email_language
+from dinext_booking.i18n import CONTEXT, _
 from frappe.translate import get_user_lang
 from frappe.utils import escape_html, get_url
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -86,31 +87,40 @@ def _send(delivery):
     user = delivery.recipient
     if not frappe.db.get_value("User", user, "enabled"):
         return
-    locale = get_user_lang(user)
     key = EVENT_TEXT.get(delivery.event, "Your booking changed.")
-    title = _("Booking update", lang=locale)
-    text = _(key, lang=locale)
     url = get_url("/booking/my")
     payload = json_value(delivery.payload or "{}", expected=dict)
     if delivery.event == "Reminder":
         item = frappe.db.get_value("DN Booking Item",payload.get("item"),["status","starts_at"],as_dict=True)
         if not item or item.status != "Confirmed" or item.starts_at <= now():
             return
+    if delivery.channel == "Email":
+        _send_email(delivery, payload.get("template"), user, key, url)
+        return
+
+    text = _(key, lang=get_user_lang(user))
     if delivery.channel == "Desk":
         insert("Notification Log", subject=text, for_user=user, type="Alert", email_content=escape_html(text))
-    elif delivery.channel == "Email":
-        template = payload.get("template")
-        if template:
-            from frappe.email.doctype.email_template.email_template import get_email_template
-            rendered = get_email_template(template, {"booking_url": url, "message": text, "recipient": user})
-            title, text = rendered["subject"], rendered["message"]
-        frappe.sendmail(recipients=[user], subject=title, message=text, delayed=True,
-                        reference_doctype="DN Booking Outbox", reference_name=delivery.name)
     elif delivery.channel == "Raven":
         config = settings()
         if not config.raven_bot or "raven" not in frappe.get_installed_apps():
             raise RuntimeError("Raven Bot delivery is unavailable")
         frappe.get_doc("Raven Bot", config.raven_bot).send_direct_message(user, text=escape_html(text))
+
+
+def _send_email(delivery, template, user, message_key, url):
+    with email_language(user) as translate:
+        title = translate("Booking update", context=CONTEXT)
+        message = translate(message_key, context=CONTEXT)
+        if template:
+            from frappe.email.doctype.email_template.email_template import get_email_template
+
+            rendered = get_email_template(
+                template, {"booking_url": url, "message": message, "recipient": user, "_": translate}
+            )
+            title, message = rendered["subject"], rendered["message"]
+        frappe.sendmail(recipients=[user], subject=title, message=message, delayed=True,
+                        reference_doctype="DN Booking Outbox", reference_name=delivery.name)
 
 
 def drain():
