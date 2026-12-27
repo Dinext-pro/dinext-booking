@@ -37,7 +37,17 @@ export async function call(method: string, args: RequestData = {}, verb: "GET" |
             body = JSON.stringify(args);
         }
     }
-    const response = await fetch(url, {method: verb, credentials: "same-origin", headers, body});
+    const send = () => fetch(url, {method: verb, credentials: "same-origin", headers, body});
+    let response: Response;
+    try {
+        // A dropped connection may be retried once for a read. Never repeat a booking command.
+        response = await send().catch((error) => {
+            if (verb === "GET" && error instanceof TypeError) return send();
+            throw error;
+        });
+    } catch {
+        throw new Error(__("The booking request could not be completed."));
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.exc) {
         let hint = data.booking_error?.message || "";

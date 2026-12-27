@@ -512,6 +512,9 @@ it("PERSONAL-02 keeps all personal sections within the mobile viewport", () => {
         expect(root.scrollWidth).to.be.at.most(root.clientWidth + 1);
     });
     cy.get(".dn-sections button").should("have.length", 2);
+    cy.get(".dn-sections button").each(button => {
+        expect(button.find("span:visible")).to.have.length(1);
+    });
     cy.get(".dn-personal button").each(button => {
         const icon = button.find("svg.dn-icon use")[0];
         expect(icon, button.text()).to.exist;
@@ -542,4 +545,24 @@ it("PERSONAL-03 displays the beneficiary on the plan only to an eligible viewer"
     cy.get(".dn-map .dn-avatars").closest(".dn-shape").should("have.attr", "aria-label").and("include", data.report_denied_label);
     chooseSlot(10);
     cy.get(".dn-map .dn-avatars").should("not.exist");
+});
+
+it("Retries a dropped availability read once without replaying booking commands", () => {
+    cy.login(data.portal, data.password);
+    cy.intercept({method: "GET", pathname: "/api/method/" + API + "availability.get", times: 1},
+        {forceNetworkError: true}).as("firstRead");
+    page();
+    cy.wait("@firstRead").should("have.property", "error");
+    cy.get(SHAPES).should("have.length", 6);
+    cy.get(".dn-map-pane .dn-error").should("not.exist");
+    cy.get(SHAPES).first().click();
+    let writes = 0;
+    cy.intercept("POST", "**/" + API + "configuration.save_preferences", req => {
+        ++writes;
+        req.destroy();
+    }).as("save");
+    cy.get('.dn-tools button').first().click();
+    cy.wait("@save").should("have.property", "error");
+    cy.contains(".dn-error", "The booking request could not be completed.").should("be.visible")
+        .then(() => expect(writes).to.equal(1));
 });

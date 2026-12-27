@@ -45,6 +45,9 @@ if [[ "$worker_restart_status" -eq 0 ]]; then
 else
   tail -80 "$artifacts/worker-restart.log"
 fi
+# A fresh bench has the Website Theme document but no compiled site stylesheet yet.
+# Let Frappe publish the active theme before measuring or testing the portal.
+bench --site "$FRAPPE_SITE" migrate --skip-search-index
 bench worker --queue short > "$artifacts/worker.log" 2>&1 &
 worker_pid=$!
 cat > "$RUNNER_TEMP/booking_wsgi.py" <<'WSGI'
