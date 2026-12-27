@@ -30,7 +30,7 @@ module.exports = {
                 }
                 let result;
                 try {
-                    result = execFileSync("bench", command, {encoding: "utf8", timeout: 90000, cwd: bench});
+                    result = execFileSync("bench", command, {encoding: "utf8", timeout: Math.max(90000, config.taskTimeout || 0), cwd: bench});
                 } catch (failure) {
                     const credentials = jsonArgs.matchAll(/\\?"(?:password|secret|token)\\?"\s*:\s*\\?"([\w-]+)\\?"/gi);
                     let detail = (failure.stderr || "").trim();

@@ -1,10 +1,11 @@
 let data;
+const fixtureOptions = {log: false, timeout: Math.max(100000, Cypress.config("taskTimeout"))};
 
-before(() => cy.task("seedBooking", 0, {log: false, timeout: 100000}).then(fixture => { data = fixture; }));
+before(() => cy.task("seedBooking", 0, fixtureOptions).then(fixture => { data = fixture; }));
 after(() => {
     if (!data) return;
     const {password, pdf, ...records} = data;
-    cy.task("cleanupBooking", records, {log: false, timeout: 100000});
+    cy.task("cleanupBooking", records, fixtureOptions);
 });
 
 if (Cypress.env("desktopSmoke")) {

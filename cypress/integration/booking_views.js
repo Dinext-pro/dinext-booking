@@ -448,6 +448,10 @@ it("DESK-01 opens My Bookings from the workspace without a shortcut screen", () 
     cy.location("pathname").should("eq", "/app/resource-booking");
     cy.get(LOCATION).should("be.visible");
     cy.get(".dn-booking h1").should("not.exist");
+    cy.window().should(({frappe}) => {
+        const trail = frappe.breadcrumbs;
+        expect(trail.all[trail.current_page()].workspace).to.equal("My Bookings");
+    });
     cy.window().then(win => win.frappe.set_route("booking-operations"));
     cy.get('[data-cy="operations-location"]').should("be.visible");
     cy.window().then(win => win.frappe.set_route("my-bookings"));

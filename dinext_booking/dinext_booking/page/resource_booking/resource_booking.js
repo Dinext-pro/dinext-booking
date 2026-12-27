@@ -10,6 +10,7 @@ frappe.pages["resource-booking"].on_page_load = function (wrapper) {
         const current = ++revision;
         await assets;
         if (current !== revision || frappe.get_route()[0] !== "resource-booking") return;
+        frappe.breadcrumbs.add({workspace: "My Bookings"});
         instance?.unmount();
         page.clear_menu();
         instance = null;
