@@ -2,24 +2,31 @@ const CONFIGURATION = "/app/booking-configuration";
 const CARD = ".dinext-workspace-hub__card";
 const TITLE = ".dinext-workspace-hub__card-title";
 const DESCRIPTION = ".dinext-workspace-hub__card-description";
+const fixtureOptions = {log: false, timeout: Math.max(100000, Cypress.config("taskTimeout"))};
 let users;
 
-before(() => cy.task("seedBooking", "configuration", {log: false, timeout: 100000})
+before(() => cy.task("seedBooking", "configuration", fixtureOptions)
     .then(fixture => { users = fixture; }));
 
 after(() => {
     if (!users) return;
     const {password, ...fixture} = users;
-    cy.task("cleanupBooking", fixture, {log: false, timeout: Math.max(100000, Cypress.config("taskTimeout"))});
+    cy.task("cleanupBooking", fixture, fixtureOptions);
 });
 
 function card(label) {
     return cy.contains(`${CARD} ${TITLE}`, label).closest(CARD);
 }
 
+function openDesk(user, path = CONFIGURATION) {
+    cy.login(user, users.password);
+    // Prime Frappe's session boot cache before the browser loads Desk.
+    cy.request({url: path, timeout: 180000}).its("status").should("eq", 200);
+    cy.visit(path);
+}
+
 it("DESK-03 keeps Booking Configuration under Settings for an administrator", () => {
-    cy.login(users.editor, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.editor);
     cy.window().should(win => {
         const workspaces = win.frappe.boot.allowed_workspaces;
         const settings = workspaces.find(row => row.name === "Booking Configuration");
@@ -32,8 +39,7 @@ it("DESK-03 keeps Booking Configuration under Settings for an administrator", ()
 
 it("DESK-04 describes all available configuration links in English", () => {
     cy.viewport(1440, 1600);
-    cy.login(users.editor, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.editor);
     const labels = [
         "Booking Settings", "Location Access", "Policies", "Policy Bindings", "Booking Notification Rule",
         "Location Types", "Locations", "Resource Types", "Characteristics", "Resources", "Booking Plan Editor",
@@ -63,8 +69,7 @@ it("DESK-04 describes all available configuration links in English", () => {
 });
 
 it("DESK-05 displays Russian descriptions beside the links", () => {
-    cy.login(users.portal, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.portal);
     cy.contains(".dinext-dashboard", "Правила и доступ").should("be.visible");
     cy.contains(".dinext-dashboard", "Ресурсы и планы").should("be.visible");
     cy.contains(".dinext-dashboard", "Операции и отчёты").should("be.visible");
@@ -77,8 +82,7 @@ it("DESK-05 displays Russian descriptions beside the links", () => {
 });
 
 it("DESK-06 only describes destinations available to a map editor", () => {
-    cy.login(users.restricted, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.restricted);
     card("Booking Plan Editor").find(DESCRIPTION).should("be.visible");
     cy.get(CARD).should(cards => {
         const routes = [...cards].map(link => link.getAttribute("href"));
@@ -88,4 +92,43 @@ it("DESK-06 only describes destinations available to a map editor", () => {
     });
     card("Booking Plan Editor").click();
     cy.location("pathname").should("eq", "/app/booking-plan-editor");
+});
+
+it("DESK-07 shows role actions and translated help in Booking Settings", () => {
+    openDesk(users.portal, "/app/dn-booking-settings");
+    const form = ".page-container:visible .form-layout";
+    const grid = `${form} [data-fieldname="role_actions"]`;
+    cy.get(`${grid} .grid-heading-row`).within(() => {
+        cy.get('[data-fieldname="role"]').should("be.visible");
+        cy.get('[data-fieldname="operation"]').should("be.visible");
+    });
+    cy.get(`${grid} .grid-body .rows .grid-row`).should(rows => {
+        expect(rows.length).to.be.greaterThan(0);
+        for (const row of rows) {
+            expect(row.querySelector('[data-fieldname="role"]')?.textContent.trim()).to.be.a("string").and.not.be.empty;
+            expect(row.querySelector('[data-fieldname="operation"]')?.textContent.trim())
+                .to.be.a("string").and.not.be.empty;
+        }
+    });
+    cy.get(`${form} .frappe-control .help-box, ${grid} .grid-description`)
+        .should(elements => {
+            const help = [...elements].filter(element => element.textContent.trim());
+            expect(help).to.have.length(16);
+            for (const element of help) {
+                expect(element.textContent).to.match(/[А-Яа-яЁё]/);
+                expect(element.getBoundingClientRect().height).to.be.greaterThan(0);
+            }
+        });
+    cy.get(`${grid} .grid-description`).should("contain.text", "какие действия доступны каждой роли");
+
+    const actions = `${grid} .grid-body [data-fieldname="operation"]`;
+    cy.contains(actions, /^\s*Просматривать\s*$/).should("be.visible");
+    cy.contains(actions, /^\s*Бронировать\s*$/).closest(".grid-row").find(".btn-open-row").click();
+    cy.window().should(win => {
+        const editor = win.frappe.ui.form.get_open_grid_form()?.grid_form;
+        const select = editor?.fields_dict.operation?.$input;
+        expect(select?.val()).to.equal("Book");
+        expect(select.find("option:selected").text()).to.equal("Бронировать");
+    });
+    cy.window().then(win => win.frappe.ui.form.close_grid_form());
 });

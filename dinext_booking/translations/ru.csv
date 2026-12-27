@@ -805,3 +805,19 @@ Review problems reported by users and track their resolution.,Просматри
 My Work,Моя работа
 Workspaces,Рабочие области
 Resources,Ресурсы
+Allow users with booking access to use the module.,Откройте модуль пользователям с правами на бронирование.
+Choose the base policy. More specific settings can override it.,Выберите базовую политику. Более частные настройки могут переопределить её.
+Choose which actions each role can perform. Location and resource access rules still apply.,"Укажите, какие действия доступны каждой роли. Правила доступа к локациям и ресурсам продолжают действовать."
+Allow authorized website users to open the booking portal.,Разрешите пользователям сайта с нужными правами открывать портал бронирования.
+Allow bookings to create or reference calendar events.,Разрешите создавать события календаря из броней и связывать брони с существующими событиями.
+Allow users to link bookings to projects they can access.,Разрешите пользователям связывать брони с доступными им проектами.
+Allow notification rules to send messages through Raven.,Разрешите правилам уведомлений отправлять сообщения через Raven.
+Allow resource incidents to create tickets in Helpdesk when installed.,"Разрешите создавать тикеты по инцидентам с ресурсами, если установлен Helpdesk."
+Enter the name of the Raven bot that sends direct booking notifications.,"Укажите имя бота Raven, который отправляет личные уведомления о бронировании."
+Maximum size of an uploaded floor plan in megabytes.,Максимальный размер загружаемого плана в мегабайтах.
+Highest page number that can be selected from a PDF floor plan.,"Наибольший номер страницы, которую можно выбрать в PDF с планом."
+Maximum length of the longer side of the processed map image in pixels.,Максимальная длина большей стороны обработанного изображения карты в пикселях.
+Maximum number of objects and maximum number of layers in one map draft.,Максимальное количество объектов и максимальное количество слоёв в одном черновике карты.
+Maximum number of records a scheduled booking job processes per batch.,"Максимум записей, которые фоновое задание бронирования обрабатывает за один проход."
+Number of days to keep records of processed booking commands.,Сколько дней хранить записи об обработанных командах бронирования.
+Number of days to keep records of sent booking notifications.,Сколько дней хранить записи об отправленных уведомлениях о бронировании.

@@ -9,13 +9,17 @@
       "fieldname": "object_key",
       "fieldtype": "Data",
       "label": "Object Key",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 3
     },
     {
       "fieldname": "resource",
       "fieldtype": "Link",
       "label": "Resource",
-      "options": "DN Resource"
+      "options": "DN Resource",
+      "in_list_view": 1,
+      "columns": 3
     },
     {
       "fieldname": "zone",
@@ -28,7 +32,9 @@
       "fieldtype": "Select",
       "label": "Shape",
       "options": "rectangle\npolygon\nmarker\ntext",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 2
     },
     {
       "fieldname": "x",
@@ -63,7 +69,9 @@
     {
       "fieldname": "label",
       "fieldtype": "Data",
-      "label": "Label"
+      "label": "Label",
+      "in_list_view": 1,
+      "columns": 2
     },
     {
       "fieldname": "layer_key",

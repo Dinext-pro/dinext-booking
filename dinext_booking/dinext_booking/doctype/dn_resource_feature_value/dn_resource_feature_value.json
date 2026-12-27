@@ -10,13 +10,17 @@
       "fieldtype": "Link",
       "label": "Feature",
       "options": "DN Resource Feature",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 5
     },
     {
       "fieldname": "value",
       "fieldtype": "Data",
       "label": "Value",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 5
     }
   ],
   "field_order": [

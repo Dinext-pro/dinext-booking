@@ -10,19 +10,25 @@
       "fieldtype": "Select",
       "label": "Setting",
       "options": "step_minutes\nmin_minutes\nmax_minutes\nadvance_days\nbuffer_before\nbuffer_after\nno_parallel_key\nmax_active\nmax_minutes_day\nmax_minutes_week\nearly_minutes\nlate_minutes\nrequires_check_in\nrequires_qr\nrelease_on_no_show\nallow_extend\nallow_checkout\nallow_cross_day\nallow_holidays\nallow_group\nallow_series\nseries_limit\nwaitlist_enabled\noffer_minutes\nhold_minutes\napproval_required\npurpose_required\nproject_required\ncancel_before_minutes\nreminder_minutes",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 4
     },
     {
       "fieldname": "mode",
       "fieldtype": "Select",
       "label": "Mode",
       "options": "Set\nDisable",
-      "default": "Set"
+      "default": "Set",
+      "in_list_view": 1,
+      "columns": 2
     },
     {
       "fieldname": "value",
       "fieldtype": "Data",
-      "label": "Value"
+      "label": "Value",
+      "in_list_view": 1,
+      "columns": 4
     }
   ],
   "field_order": [
