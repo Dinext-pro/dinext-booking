@@ -57,10 +57,12 @@ def channels(event, user):
     account = frappe.get_cached_value("User", user, ["enabled", "user_type"], as_dict=True)
     if not account or not account.enabled:
         return []
-    rules = frappe.get_all("DN Booking Notification Rule", filters={"event": event, "enabled": 1},
-                           fields=["channel", "email_template"])
+    rules = frappe.get_all("DN Booking Notification Rule", filters={"event": event},
+                           fields=["channel", "email_template", "enabled"])
     if rules:
-        return [(r.channel, r.email_template) for r in rules if r.channel != "Raven" or settings().enable_raven]
+        return [(r.channel, r.email_template) for r in rules if r.enabled
+                and (r.channel != "Desk" or account.user_type == "System User")
+                and (r.channel != "Raven" or settings().enable_raven)]
     return [("Desk", None)] if account.user_type == "System User" else []
 
 

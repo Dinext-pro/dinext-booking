@@ -4,8 +4,8 @@ import frappe
 from dinext_booking.i18n import _
 from frappe.model.document import Document
 
-from .core import WRITE_FLAG, digest, tz
-from .policies import rule_value, seconds_in_day
+from .core import WRITE_FLAG, tz
+from .policies import binding_scope_key, rule_value, seconds_in_day
 
 CODE = re.compile(r"^[\w][\w. -]{0,99}$")
 
@@ -133,8 +133,7 @@ class ConfigurationDocument(Document):
     def _binding(self):
         if self.resource and (self.company or self.booking_location or self.resource_type):
             frappe.throw(_("Select either a resource or a wider policy scope."))
-        self.scope_key = digest([self.company or "", self.booking_location or "",
-                                 self.resource_type or "", self.resource or ""])
+        self.scope_key = binding_scope_key(self.company, self.booking_location, self.resource_type, self.resource)
 
     def _grant(self):
         if self.valid_from and self.valid_until and self.valid_from >= self.valid_until:

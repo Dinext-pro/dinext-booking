@@ -10,7 +10,7 @@ import frappe
 from dinext_booking.i18n import _
 from frappe.utils import get_system_timezone
 
-from .core import as_local, fail, now, settings
+from .core import as_local, digest, fail, now, settings
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
@@ -85,6 +85,10 @@ def effective_many(resources, location_scopes):
             resolved[key] = _effective(resource, location_scopes[resource.booking_location], bindings, site_policy)
         result[resource.name] = resolved[key]
     return result
+
+
+def binding_scope_key(company=None, booking_location=None, resource_type=None, resource=None):
+    return digest([company or "", booking_location or "", resource_type or "", resource or ""])
 
 
 def _policy_bindings():

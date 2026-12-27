@@ -178,6 +178,15 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         expect(select.find("option:selected").text()).to.equal("Бронировать");
     });
     cy.window().then(win => win.frappe.ui.form.close_grid_form());
+    cy.window().should(win => expect(win.cur_frm.doc.default_policy).to.be.a("string").and.not.be.empty);
+    cy.contains("button:visible", "Настроить локацию").click();
+    cy.get(".modal:visible").should("contain.text", "Первый ресурс").within(() => {
+        cy.get('[data-fieldname="location_type"] input').first().should("not.have.value", "");
+        cy.get('[data-fieldname="resource_type"] input').first().should("not.have.value", "");
+        cy.get('[data-fieldname="allow_booking_users"] input').should("not.be.checked");
+        cy.get(".modal-footer .btn-primary").should("contain.text", "Создать и открыть ресурс");
+    });
+    cy.window().then(win => win.cur_dialog.hide());
 });
 
 function analytics(groupBy, failOnStatusCode = true) {

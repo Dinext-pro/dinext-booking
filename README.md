@@ -35,7 +35,7 @@ bench build --app dinext_booking
 bench --site localhost clear-cache
 ```
 
-Open **Booking Settings** in Desk. Grant the appropriate Booking roles and configure access scoped to your ERPNext locations. Create resource types and resources, then publish a floor plan from the Booking workspace. The user portal is at `/booking`.
+In Desk, open **Booking Configuration → Booking Settings → Set up a location**. Choose the ERPNext company and location, then enter the first resource code. The basic booking profile and four resource types are ready to use. You can book from the list in **My Bookings** or at `/booking` before publishing a floor plan.
 
 Optional app integrations depend on what is installed and enabled on the site. See [configuration and operations](docs/configuration.md).
 

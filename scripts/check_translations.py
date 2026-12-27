@@ -49,8 +49,13 @@ for source in sources.values():
         for field in ("section", "label", "description"):
             add(card.get(field))
 
-for template in json.loads((root / "setup_templates" / "office.json").read_text())["types"]:
-    add(template["label"])
+office = json.loads((root / "setup_templates" / "office.json").read_text())
+for label in (office["base_policy"], office["role_profile"], *office["location_types"]):
+    add(label)
+for template in office["types"]:
+    for label in (template["label"], template["policy_label"], *template["features"]):
+        add(label)
+
 # Internal workflow states, stable projected statuses and notification text
 # are also presented directly or through dynamic lookups.
 for path, variable in ((root / "notifications.py", "EVENT_TEXT"), (root / "approvals.py", "WORKFLOW"),
