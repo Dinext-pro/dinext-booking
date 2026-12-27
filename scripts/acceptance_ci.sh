@@ -13,7 +13,7 @@ bench set-config -g redis_queue redis://127.0.0.1:6379/1
 bench set-config -g redis_socketio redis://127.0.0.1:6379/2
 bench get-app --skip-assets --branch dinext/main/v15 https://github.com/Dinext-pro/dinext_erp.git
 bench get-app --skip-assets --branch develop https://github.com/Dinext-pro/dinext-common.git
-common_sha=5d6e45fd65f0cb17053178dcba04cae322e1a297
+common_sha=eea283bb8b15e0a5bce59067fdffbafbe97bbdd6
 git -C apps/dinext_common fetch --depth=1 https://github.com/Dinext-pro/dinext-common.git "$common_sha"
 git -C apps/dinext_common checkout --detach "$common_sha"
 bench get-app --skip-assets --soft-link "$GITHUB_WORKSPACE"
