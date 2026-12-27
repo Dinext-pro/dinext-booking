@@ -148,12 +148,16 @@ def visible_resources(scope, location, resource_type=None, *, capacity=0, limit=
     if include_description:
         fields.append("description")
     records = frappe.get_all("DN Resource", filters=filters, fields=fields, order_by="display_name asc")
+    visible = viewable_resources(scope, records)
+    return visible[:limit] if limit else visible
+
+
+def viewable_resources(scope, records):
     enabled = {category for category in {r.resource_type for r in records}
                if frappe.get_cached_value("DN Resource Type", category, "enabled")}
     candidates = [resource for resource in records if resource.resource_type in enabled]
     permitted = scope.permitted_resources("View", candidates)
-    visible = [resource for resource in candidates if resource.name in permitted]
-    return visible[:limit] if limit else visible
+    return [resource for resource in candidates if resource.name in permitted]
 
 
 def resource_document_read(doc, ptype=None, user=None, **kwargs):

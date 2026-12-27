@@ -1,0 +1,18 @@
+{
+  "doctype": "Dashboard Chart",
+  "name": "Booking Activity by Location",
+  "chart_name": "Booking Activity by Location",
+  "chart_type": "Report",
+  "type": "Bar",
+  "module": "Dinext Booking",
+  "report_name": "Booking Analytics",
+  "filters_json": "{\"group_by\":\"Booking Location\"}",
+  "is_public": 1,
+  "is_standard": 1,
+  "use_report_chart": 1,
+  "timeseries": 0,
+  "time_interval": "Daily",
+  "timespan": "Last Month",
+  "roles": [],
+  "y_axis": []
+}

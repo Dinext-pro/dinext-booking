@@ -821,3 +821,14 @@ Maximum number of objects and maximum number of layers in one map draft.,Мак�
 Maximum number of records a scheduled booking job processes per batch.,"Максимум записей, которые фоновое задание бронирования обрабатывает за один проход."
 Number of days to keep records of processed booking commands.,Сколько дней хранить записи об обработанных командах бронирования.
 Number of days to keep records of sent booking notifications.,Сколько дней хранить записи об отправленных уведомлениях о бронировании.
+Booking Analytics,Аналитика бронирований
+"Booking activity covers the last 14 days by default.","По умолчанию показаны брони за последние 14 дней, включая сегодня."
+Booking Activity by Day,Брони по дням
+Booking Status Breakdown,Брони по статусам
+Booking Activity by Location,Брони по локациям
+Booking Resources by Type,Ресурсы по типам
+Resource Bookings,Брони ресурсов,Dinext Booking
+Group By,Группировка
+Day,День
+Choose a valid booking analytics grouping.,Выберите допустимую группировку в отчёте по бронированиям.,Dinext Booking
+Unknown,Неизвестно,Dinext Booking

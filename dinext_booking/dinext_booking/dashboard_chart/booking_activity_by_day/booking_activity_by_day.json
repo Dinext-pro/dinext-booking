@@ -1,0 +1,19 @@
+{
+  "doctype": "Dashboard Chart",
+  "name": "Booking Activity by Day",
+  "chart_name": "Booking Activity by Day",
+  "chart_type": "Report",
+  "type": "Line",
+  "module": "Dinext Booking",
+  "report_name": "Booking Analytics",
+  "filters_json": "{\"group_by\":\"Day\"}",
+  "is_public": 1,
+  "is_standard": 1,
+  "use_report_chart": 1,
+  "timeseries": 0,
+  "time_interval": "Daily",
+  "timespan": "Last Month",
+  "roles": [],
+  "y_axis": [],
+  "custom_options": "{\"axisOptions\":{\"xIsSeries\":1,\"shortenYAxisNumbers\":1}}"
+}

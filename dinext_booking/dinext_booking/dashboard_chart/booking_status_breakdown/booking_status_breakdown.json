@@ -1,0 +1,19 @@
+{
+  "doctype": "Dashboard Chart",
+  "name": "Booking Status Breakdown",
+  "chart_name": "Booking Status Breakdown",
+  "chart_type": "Report",
+  "type": "Donut",
+  "module": "Dinext Booking",
+  "report_name": "Booking Analytics",
+  "filters_json": "{\"group_by\":\"Status\"}",
+  "is_public": 1,
+  "is_standard": 1,
+  "use_report_chart": 1,
+  "timeseries": 0,
+  "time_interval": "Daily",
+  "timespan": "Last Month",
+  "roles": [],
+  "y_axis": [],
+  "number_of_groups": 12
+}

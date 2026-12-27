@@ -1,6 +1,6 @@
 """Scoped utilization and operating records."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 
 import frappe
@@ -9,8 +9,8 @@ from frappe.utils import getdate
 
 from .access import Access
 from .availability import query
-from .catalog import visible_resources
-from .core import from_input, iso, json_value, now
+from .catalog import viewable_resources, visible_resources
+from .core import as_local, from_input, iso, json_value, now
 from .policies import WEEKDAYS, effective, location_timezone, locations, seconds_in_day
 
 
@@ -59,6 +59,54 @@ def _days(location, from_date, to_date):
 def _bounds(days, timezone):
     return (from_input(datetime.combine(days[0], time()), timezone),
             from_input(datetime.combine(days[-1] + timedelta(days=1), time()), timezone))
+
+
+def booking_analytics(scope, group_by, from_date=None, to_date=None):
+    """Count positions in active versions or enabled resources the viewer can report on."""
+    days, zone = None, None
+    if group_by != "Resource Type":
+        end = getdate(to_date) if to_date else as_local(now(), location_timezone(None)).date()
+        start = getdate(from_date) if from_date else end - timedelta(days=13)
+        days, zone = _days(None, start, end)
+
+    enabled = frappe.get_all("DN Resource", filters={"enabled": 1},
+                             fields=["name", "booking_location", "resource_type"])
+    visible = viewable_resources(scope, enabled)
+    permitted = scope.permitted_resources("View Reports", visible)
+    resources = {resource.name: resource for resource in visible if resource.name in permitted}
+    if not resources:
+        return {}
+
+    if group_by == "Resource Type":
+        return Counter(resource.resource_type for resource in resources.values())
+
+    start, end = _bounds(days, zone)
+    item, booking = frappe.qb.DocType("DN Booking Item"), frappe.qb.DocType("DN Booking")
+    items = (
+        frappe.qb.from_(item)
+        .join(booking).on((item.booking == booking.name) & (item.version == booking.active_version))
+        .select(item.resource, item.booking_location, item.starts_at, item.status)
+        .where(item.resource.isin(tuple(resources)) & (item.starts_at >= start) & (item.starts_at < end))
+        .run(as_dict=True)
+    )
+    counts = Counter(dict.fromkeys(days, 0)) if group_by == "Day" else Counter()
+    moved = {}
+    for position in items:
+        resource = resources[position.resource]
+        if position.booking_location != resource.booking_location:
+            key = (resource.name, position.booking_location)
+            if key not in moved:
+                moved[key] = all(scope.can(action, position.booking_location, resource)
+                                 for action in ("View", "View Reports"))
+            if not moved[key]:
+                continue
+        if group_by == "Day":
+            counts[as_local(position.starts_at, zone).date()] += 1
+        elif group_by == "Status":
+            counts[position.status] += 1
+        else:
+            counts[position.booking_location] += 1
+    return counts
 
 
 def utilization(scope, location, from_date, to_date, resource_type=None):

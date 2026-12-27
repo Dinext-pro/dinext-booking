@@ -1,6 +1,12 @@
 """Register Booking with the native Dinext navigation and access providers."""
 
 BOOKING_CONFIGURATION = "Booking Configuration"
+ANALYTICS_CHARTS = {
+    "booking-activity-by-day": "Booking Activity by Day",
+    "booking-status-breakdown": "Booking Status Breakdown",
+    "booking-activity-by-location": "Booking Activity by Location",
+    "booking-resources-by-type": "Booking Resources by Type",
+}
 
 CONFIGURATION_SECTIONS = {
     "Booking Rules and Access": (
@@ -104,24 +110,43 @@ DESTINATIONS = {
 }
 
 
+def dashboard_sources():
+    return {
+        BOOKING_CONFIGURATION: configuration_source(),
+        "Dinext": {"items": [{
+            "section": "My Work", "element_type": "Workspace", "target": "My Bookings",
+            "label": "My Bookings", "description": "Find an available resource or open your bookings.",
+            "icon": "calendar",
+        }]},
+        "Settings": {"items": [{
+            "section": "Workspaces", "element_type": "Workspace", "target": BOOKING_CONFIGURATION,
+            "label": BOOKING_CONFIGURATION,
+            "description": "Manage booking access, resources, floor plans and policies.",
+            "icon": "setting",
+        }]},
+    }
+
+
 def provide():
+    from dinext_booking.i18n import _
+
+    section = "section-booking-analytics"
+    widgets = [
+        {
+            "id": section,
+            "kind": "section",
+            "title": _("Booking Analytics"),
+            "description": _("Booking activity covers the last 14 days by default."),
+        },
+        *[
+            {"id": chart_id, "kind": "chart", "target": name, "parent": section, "w": 6}
+            for chart_id, name in ANALYTICS_CHARTS.items()
+        ],
+    ]
     return {
         "priority": 25,
-        "pages": {BOOKING_CONFIGURATION: {}},
-        "sources": {
-            BOOKING_CONFIGURATION: configuration_source(),
-            "Dinext": {"items": [{
-                "section": "My Work", "element_type": "Workspace", "target": "My Bookings",
-                "label": "My Bookings", "description": "Find an available resource or open your bookings.",
-                "icon": "calendar",
-            }]},
-            "Settings": {"items": [{
-                "section": "Workspaces", "element_type": "Workspace", "target": BOOKING_CONFIGURATION,
-                "label": BOOKING_CONFIGURATION,
-                "description": "Manage booking access, resources, floor plans and policies.",
-                "icon": "setting",
-            }]},
-        },
+        "pages": {BOOKING_CONFIGURATION: {"widgets": widgets}},
+        "sources": dashboard_sources(),
     }
 
 
