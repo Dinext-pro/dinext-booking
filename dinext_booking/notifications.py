@@ -4,7 +4,7 @@ from datetime import timedelta
 from functools import partial
 
 import frappe
-from dinext_common.email_localization import email_language
+from dinext_common.email_localization import email_language, jinja_email_translator
 from dinext_booking.i18n import CONTEXT, _
 from frappe.translate import get_user_lang
 from frappe.utils import escape_html, get_url
@@ -116,7 +116,7 @@ def _send_email(delivery, template, user, message_key, url):
             from frappe.email.doctype.email_template.email_template import get_email_template
 
             rendered = get_email_template(
-                template, {"booking_url": url, "message": message, "recipient": user, "_": translate}
+                template, {"booking_url": url, "message": message, "recipient": user, "_": jinja_email_translator(translate)}
             )
             title, message = rendered["subject"], rendered["message"]
         frappe.sendmail(recipients=[user], subject=title, message=message, delayed=True,
