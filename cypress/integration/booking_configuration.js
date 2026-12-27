@@ -38,13 +38,15 @@ it("DESK-04 describes all available configuration links in English", () => {
         "Location Types", "Locations", "Resource Types", "Characteristics", "Resources", "Booking Plan Editor",
         "Floor Plans", "Assignments", "Closures", "Resource Incidents", "Booking Operations", "Resource Utilization",
     ];
-    cy.get(CARD).should("have.length", labels.length).then(cards => {
+    cy.get(CARD).should(cards => {
         expect([...cards].map(link => link.querySelector(TITLE)?.textContent.trim()))
             .to.have.members(labels);
-    });
-    cy.get(CARD).each(link => {
-        expect(link.attr("href")).to.match(/^\/app\//);
-        cy.wrap(link).find(DESCRIPTION).should("be.visible").and("not.be.empty");
+        for (const link of cards) {
+            const description = link.querySelector(DESCRIPTION);
+            expect(link.getAttribute("href")).to.match(/^\/app\//);
+            expect(description?.textContent.trim()).to.be.a("string").and.not.be.empty;
+            expect(Cypress.dom.isVisible(description)).to.equal(true);
+        }
     });
     card("Booking Plan Editor").should("have.attr", "href", "/app/booking-plan-editor");
     card("Assignments").should("have.attr", "href", "/app/booking-operations?report=assignments");
