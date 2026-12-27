@@ -10,14 +10,18 @@
       "fieldtype": "Link",
       "label": "Role",
       "options": "Role",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 5
     },
     {
       "fieldname": "operation",
       "fieldtype": "Select",
       "label": "Operation",
       "options": "View\nBook\nBook for Others\nView Occupants\nManage Bookings\nApprove\nOperate\nManage Resources\nEdit Map\nPublish Map\nView Reports",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 5
     }
   ],
   "field_order": [

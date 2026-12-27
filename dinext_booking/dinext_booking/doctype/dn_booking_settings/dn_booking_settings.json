@@ -9,96 +9,112 @@
       "fieldname": "enabled",
       "fieldtype": "Check",
       "label": "Enabled",
-      "default": "1"
+      "default": "1",
+      "description": "Allow users with booking access to use the module."
     },
     {
       "fieldname": "default_policy",
       "fieldtype": "Link",
       "label": "Default Policy",
-      "options": "DN Booking Policy"
+      "options": "DN Booking Policy",
+      "description": "Choose the base policy. More specific settings can override it."
     },
     {
       "fieldname": "role_actions",
       "fieldtype": "Table",
       "label": "Role Actions",
-      "options": "DN Booking Role Action"
+      "options": "DN Booking Role Action",
+      "description": "Choose which actions each role can perform. Location and resource access rules still apply."
     },
     {
       "fieldname": "enable_portal",
       "fieldtype": "Check",
       "label": "Enable Portal",
-      "default": "1"
+      "default": "1",
+      "description": "Allow authorized website users to open the booking portal."
     },
     {
       "fieldname": "enable_calendar",
       "fieldtype": "Check",
       "label": "Enable Calendar",
-      "default": "1"
+      "default": "1",
+      "description": "Allow bookings to create or reference calendar events."
     },
     {
       "fieldname": "enable_projects",
       "fieldtype": "Check",
       "label": "Enable Projects",
-      "default": "1"
+      "default": "1",
+      "description": "Allow users to link bookings to projects they can access."
     },
     {
       "fieldname": "enable_raven",
       "fieldtype": "Check",
       "label": "Enable Raven",
-      "default": "0"
+      "default": "0",
+      "description": "Allow notification rules to send messages through Raven."
     },
     {
       "fieldname": "enable_helpdesk",
       "fieldtype": "Check",
       "label": "Enable Helpdesk",
-      "default": "0"
+      "default": "0",
+      "description": "Allow resource incidents to create tickets in Helpdesk when installed."
     },
     {
       "fieldname": "raven_bot",
       "fieldtype": "Data",
-      "label": "Raven Bot"
+      "label": "Raven Bot",
+      "description": "Enter the name of the Raven bot that sends direct booking notifications."
     },
     {
       "fieldname": "upload_limit_mb",
       "fieldtype": "Int",
       "label": "Upload Limit Mb",
-      "default": "15"
+      "default": "15",
+      "description": "Maximum size of an uploaded floor plan in megabytes."
     },
     {
       "fieldname": "pdf_page_limit",
       "fieldtype": "Int",
       "label": "Pdf Page Limit",
-      "default": "30"
+      "default": "30",
+      "description": "Highest page number that can be selected from a PDF floor plan."
     },
     {
       "fieldname": "raster_max_side",
       "fieldtype": "Int",
       "label": "Raster Max Side",
-      "default": "3000"
+      "default": "3000",
+      "description": "Maximum length of the longer side of the processed map image in pixels."
     },
     {
       "fieldname": "max_draft_objects",
       "fieldtype": "Int",
       "label": "Max Draft Objects",
-      "default": "2000"
+      "default": "2000",
+      "description": "Maximum number of objects and maximum number of layers in one map draft."
     },
     {
       "fieldname": "scheduler_batch",
       "fieldtype": "Int",
       "label": "Scheduler Batch",
-      "default": "50"
+      "default": "50",
+      "description": "Maximum number of records a scheduled booking job processes per batch."
     },
     {
       "fieldname": "command_retention_days",
       "fieldtype": "Int",
       "label": "Command Retention Days",
-      "default": "30"
+      "default": "30",
+      "description": "Number of days to keep records of processed booking commands."
     },
     {
       "fieldname": "outbox_retention_days",
       "fieldtype": "Int",
       "label": "Outbox Retention Days",
-      "default": "60"
+      "default": "60",
+      "description": "Number of days to keep records of sent booking notifications."
     }
   ],
   "field_order": [

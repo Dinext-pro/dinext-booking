@@ -10,7 +10,9 @@
       "fieldtype": "Select",
       "label": "Capability",
       "options": "Map\nCapacity\nFeatures\nAssignment\nRecurrence\nGroup Booking\nWaitlist\nCheck In\nQR\nHandover\nTransfer\nRelocation\nAsset\nCalendar\nCompanions\nMaintenance\nProject",
-      "reqd": 1
+      "reqd": 1,
+      "in_list_view": 1,
+      "columns": 10
     }
   ],
   "field_order": [

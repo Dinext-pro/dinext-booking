@@ -2,15 +2,16 @@ const CONFIGURATION = "/app/booking-configuration";
 const CARD = ".dinext-workspace-hub__card";
 const TITLE = ".dinext-workspace-hub__card-title";
 const DESCRIPTION = ".dinext-workspace-hub__card-description";
+const fixtureOptions = {log: false, timeout: Math.max(100000, Cypress.config("taskTimeout"))};
 let users;
 
-before(() => cy.task("seedBooking", "configuration", {log: false, timeout: 100000})
+before(() => cy.task("seedBooking", "configuration", fixtureOptions)
     .then(fixture => { users = fixture; }));
 
 after(() => {
     if (!users) return;
     const {password, ...fixture} = users;
-    cy.task("cleanupBooking", fixture, {log: false, timeout: Math.max(100000, Cypress.config("taskTimeout"))});
+    cy.task("cleanupBooking", fixture, fixtureOptions);
 });
 
 function card(label) {
@@ -88,4 +89,33 @@ it("DESK-06 only describes destinations available to a map editor", () => {
     });
     card("Booking Plan Editor").click();
     cy.location("pathname").should("eq", "/app/booking-plan-editor");
+});
+
+it("DESK-07 shows role actions and translated help in Booking Settings", () => {
+    cy.login(users.portal, users.password);
+    cy.visit("/app/dn-booking-settings");
+    const form = ".page-container:visible .form-layout";
+    const grid = `${form} [data-fieldname="role_actions"]`;
+    cy.get(`${grid} .grid-heading-row`).within(() => {
+        cy.get('[data-fieldname="role"]').should("be.visible");
+        cy.get('[data-fieldname="operation"]').should("be.visible");
+    });
+    cy.get(`${grid} .grid-body .rows .grid-row`).should(rows => {
+        expect(rows.length).to.be.greaterThan(0);
+        for (const row of rows) {
+            expect(row.querySelector('[data-fieldname="role"]')?.textContent.trim()).to.be.a("string").and.not.be.empty;
+            expect(row.querySelector('[data-fieldname="operation"]')?.textContent.trim())
+                .to.be.a("string").and.not.be.empty;
+        }
+    });
+    cy.get(`${form} .frappe-control .help-box, ${grid} .grid-description`)
+        .should(elements => {
+            const help = [...elements].filter(element => element.textContent.trim());
+            expect(help).to.have.length(16);
+            for (const element of help) {
+                expect(element.textContent).to.match(/[А-Яа-яЁё]/);
+                expect(element.getBoundingClientRect().height).to.be.greaterThan(0);
+            }
+        });
+    cy.get(`${grid} .grid-description`).should("contain.text", "какие действия доступны каждой роли");
 });
