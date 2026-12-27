@@ -27,6 +27,8 @@ def revoke(release: str, request_id: str):
 def list_my():
     from dinext_booking.access import Access
     from dinext_booking.core import iso, now
+    from dinext_booking.catalog import resource_label
+    from dinext_booking.policies import location_timezone
 
     who = actor()
     scope = Access(who)
@@ -41,7 +43,8 @@ def list_my():
             continue
         r = frappe.get_cached_doc("DN Resource", item.resource)
         if scope.can("View", r.booking_location, r):
-            result.append({"id": item.name, "label": r.display_name, "location": r.booking_location,
+            result.append({"id": item.name, "label": resource_label(r.name, r.display_name), "location": r.booking_location,
+                           "timezone": location_timezone(r.booking_location, ancestors=scope.ancestors(r.booking_location)),
                            "starts_at": iso(item.valid_from), "ends_at": iso(item.valid_until),
                            "releases": [{"id": release.name,"starts_at": iso(release.starts_at), "ends_at": iso(release.ends_at)}
                                         for release in frappe.get_all("DN Assignment Release", filters={

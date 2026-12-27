@@ -123,7 +123,7 @@ it("AT-25 shows the confirmed booking after an outbox delivery failure and retry
 it("Displays meeting notes within an authorized project booking when the provider is installed", () => {
     cy.login(data.fixture.editor, data.fixture.password);
     cy.visit("/app/resource-booking");
-    cy.contains("button", "My bookings").click();
+    cy.contains(".dn-records h2", "My bookings").should("be.visible");
     if (data.project_booking) {
         cy.get(`[data-booking="${data.project_booking}"]`).within(() => {
             cy.contains("button", "Meeting notes and documents").click();

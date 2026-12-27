@@ -3,6 +3,9 @@ from frappe.utils import cint
 from dinext_booking.core import actor, command
 
 from dinext_booking import waitlist
+from dinext_booking.catalog import resource_label
+from dinext_booking.i18n import _
+from dinext_booking.policies import location_timezone
 from dinext_booking.core import iso
 
 @frappe.whitelist(methods=["POST"])
@@ -33,6 +36,9 @@ def list_my():
         if not access.can("View", doc.booking_location if doc else record.booking_location, doc):
             continue
         visible.append({"id": record.name, "location": record.booking_location, "resource": resource,
+                        "label": resource_label(resource, doc.display_name) if doc else _(
+                            record.booking_location, context="Dinext Booking location"),
+                        "timezone": location_timezone(record.booking_location, ancestors=access.ancestors(record.booking_location)),
                         "status": record.status, "starts_at": iso(record.offered_start or record.starts_at),
                         "ends_at": iso(record.ends_at), "offer_until": iso(record.offer_until), "booking": record.booking})
     return visible

@@ -3,6 +3,8 @@ from frappe.utils import cint
 from dinext_booking.core import actor, command
 
 from dinext_booking.equipment import handover
+from dinext_booking.catalog import resource_label
+from dinext_booking.policies import location_timezone
 from dinext_booking.core import iso, json_value
 
 def _process(item, request_id, action, **kwargs):
@@ -32,11 +34,16 @@ def return_items(items, request_id: str, location=None, note=None, condition: st
 @frappe.whitelist(methods=["GET"])
 def list_my():
     who = actor()
-    resources = frappe.get_all("DN Resource", filters={"current_holder": who}, pluck="name")
+    resources = {r.name: r for r in frappe.get_all(
+        "DN Resource", filters={"current_holder": who}, fields=["name", "display_name", "booking_location"]
+    )}
     if not resources:
         return []
-    rows = frappe.get_all("DN Booking Item", filters={"resource": ("in", resources),
+    rows = frappe.get_all("DN Booking Item", filters={"resource": ("in", list(resources)),
                                "status": ("in", ["Issued", "Overdue"])},
                           fields=["name", "resource", "booking", "ends_at", "status"], limit=100)
+    zones = {place: location_timezone(place) for place in {r.booking_location for r in resources.values()}}
     return [{"item": r.name, "resource": r.resource, "booking": r.booking,
+             "label": resource_label(r.resource, resources[r.resource].display_name),
+             "timezone": zones[resources[r.resource].booking_location],
              "return_by": iso(r.ends_at), "status": r.status} for r in rows]

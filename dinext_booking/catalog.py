@@ -62,6 +62,10 @@ def project_feature(feature):
             "filterable": bool(feature.filterable), "options": feature.options}
 
 
+def resource_label(name, display_name):
+    return _(display_name, context=f"Dinext Booking resource {name}")
+
+
 def project_resource_type(name):
     category = frappe.get_cached_doc("DN Resource Type", name)
     return {"type_label": _(category.display_name, context="Dinext Booking resource types"),
@@ -73,7 +77,7 @@ def project_resource(resource, scope=None, *, feature_specs=None, feature_values
     category = category if category is not None else project_resource_type(resource.resource_type)
     result = {
         "id": resource.name, "code": resource.resource_code,
-        "label": _(resource.display_name, context=f"Dinext Booking resource {resource.name}"),
+        "label": resource_label(resource.name, resource.display_name),
         "type": resource.resource_type, "type_label": category["type_label"],
         "location": resource.booking_location, "capacity": resource.capacity or 0,
         "capabilities": list(category["capabilities"]),

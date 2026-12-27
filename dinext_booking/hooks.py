@@ -9,12 +9,14 @@ required_apps = ["frappe", "erpnext", "dinext_common"]
 before_install = "dinext_booking.install.before_install"
 after_install = "dinext_booking.install.after_install"
 after_migrate = ["dinext_booking.install.ensure_indexes", "dinext_booking.approvals.install_workflow"]
+app_include_js = ["/assets/dinext_booking/js/desk_routes.js"]
+dinext_settings_workspace_children = ["Booking Configuration"]
 add_to_apps_screen = [
     {
         "name": "dinext_booking",
         "logo": "/assets/dinext_booking/images/booking.svg",
         "title": "Dinext Booking",
-        "route": "/app/booking",
+        "route": "/app/resource-booking",
         "has_permission": "dinext_booking.catalog.can_open",
     }
 ]

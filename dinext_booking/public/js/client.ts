@@ -78,6 +78,14 @@ export function datetimeParts(value: string | Date, zone: string) {
     return data.year + "-" + data.month + "-" + data.day + "T" + data.hour + ":" + data.minute;
 }
 
+export function formatPeriod(start: string, end: string, zone: string) {
+    if (!start || !end) return formatTime(start || end, zone);
+    const sameDay = datetimeParts(start, zone).slice(0,10) === datetimeParts(end, zone).slice(0,10);
+    const finish = sameDay ? new Intl.DateTimeFormat(document.documentElement.lang || undefined,
+        {timeZone: zone, timeStyle: "short"}).format(new Date(end)) : formatTime(end, zone);
+    return formatTime(start, zone) + " – " + finish;
+}
+
 export function formatTime(value: string | null, zone: string) {
     if (!value) return "";
     return new Intl.DateTimeFormat(document.documentElement.lang || undefined, {

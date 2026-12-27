@@ -83,7 +83,7 @@ it("AT-14 lets a colleague reserve an assigned resource during its owner's relea
 
 it("AT-15 presents a time-limited waiting-list offer after an unattended reservation", () => {
     seed("no_show").then(() => {
-        const queue = () => cy.contains(".dn-record", data.resource);
+        const queue = () => cy.contains(".dn-record", data.label);
         const offset = minutes => new Date(Date.parse(data.slot.starts_at) + minutes * 60000)
             .toISOString().replace(".000Z", "Z");
         cy.login(data.restricted, data.password);
@@ -132,7 +132,7 @@ it("AT-16 shows overdue custody and refuses the next issue of the same equipment
 
         cy.login(data.portal, data.password);
         cy.visit("/booking/equipment");
-        cy.contains(".dn-record", data.resource).should("contain", "Overdue");
+        cy.contains(".dn-record", data.label).should("contain", "Overdue");
         assertPositions({[data.resource]: "Overdue"});
 
         cy.login(data.restricted, data.password);
@@ -152,8 +152,8 @@ it("AT-17 returns one part of a bundle and preserves custody of the other equipm
 
         cy.login(data.portal, data.password);
         cy.visit("/booking/equipment");
-        cy.contains(".dn-record", data.other).should("contain", "Issued");
-        cy.contains(".dn-record", data.resource).should("not.exist");
+        cy.contains(".dn-record", data.other_label).should("contain", "Issued");
+        cy.contains(".dn-record", data.label).should("not.exist");
         assertPositions({[data.resource]: "Returned", [data.other]: "Issued"});
     });
 });
@@ -178,9 +178,11 @@ it("AT-24 requires explicit QR confirmation and logs the matching arrival only o
             cy.contains('[role="status"]', "Arrival recorded.").should("be.visible");
             assertPositions({[data.resource]: "Checked In", [data.other]: "Confirmed"});
             cy.visit(url);
-            cy.contains("button", /^Confirm arrival$/).click();
-            cy.wait("@confirmArrival").its("response.body.message").should("deep.equal", first);
-            cy.contains('[role="status"]', "Arrival recorded.").should("be.visible");
+            cy.contains(".dn-record", "Checked In").should("be.visible");
+            cy.contains("button", /^Confirm arrival$/).should("not.exist");
+            cy.call(API + "bookings.check_in", {
+                item: data.positions[data.resource], qr_token: data.qr, request_id: crypto.randomUUID(),
+            }, "POST").its("body.message").should("deep.equal", first);
         });
         assertPositions({[data.resource]: "Checked In", [data.other]: "Confirmed"});
         count().should("eq", 1);

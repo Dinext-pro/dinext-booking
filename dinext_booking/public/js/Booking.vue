@@ -1,14 +1,12 @@
 <template>
-<main class="dn-booking">
+<main class="dn-booking dn-personal" :aria-busy="busy">
   <div class="dn-booking-toolbar">
-    <div class="dn-heading">
-      <h1>{{ __("Resource booking") }}</h1>
-      <p v-if="originLabel">{{ originLabel }}</p>
-    </div>
-    <nav class="dn-pills" :aria-label="__('Booking views')">
+    <h1 v-if="!page">{{ __("My Bookings") }}</h1>
+    <nav class="dn-sections" :aria-label="__('Booking views')">
       <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="view === tab.id"
         :class="{active:view === tab.id}" @click="chooseView(tab.id)">{{ tab.label }}</button>
     </nav>
+    <span v-if="originLabel" class="dn-origin">{{ originLabel }}</span>
   </div>
   <p v-if="error" class="dn-notice dn-error" role="alert">{{ error }}</p>
   <div v-if="bundleConflict?.alternatives?.length" class="dn-pills">
@@ -18,10 +16,10 @@
   </div>
   <p v-if="notice" class="dn-notice" role="status">{{ notice }}</p>
 
-  <section v-if="isSearch" class="dn-search-panel">
-    <div class="dn-filters">
+  <section v-if="view==='main'" class="dn-search-panel">
+    <form class="dn-filters" @submit.prevent="reload">
       <label>{{ __("Location") }}
-        <select v-model="location" data-cy="booking-location">
+        <select :title="locationLabel" v-model="location" data-cy="booking-location">
           <option value="">{{ __("Select a location") }}</option>
           <option v-for="p in locations" :key="p.id" :value="p.id">{{ p.label }}</option>
         </select>
@@ -30,32 +28,55 @@
       <label>{{ __("End") }}<input type="datetime-local" :step="60" v-model="end" data-cy="booking-end"></label>
       <label>{{ __("Resource Type") }}<select v-model="category"><option value="">{{ __("All types") }}</option>
         <option v-for="c in types" :key="c.id" :value="c.id">{{ c.label }}</option></select></label>
-      <button type="button" class="dn-primary" :disabled="!location || busy" @click="reload">{{ __("Find resources") }}</button>
-    </div>
-    <div class="dn-filters dn-secondary" v-if="resources.length">
-      <label>{{ __("Search resources") }}<input type="search" v-model.trim="search" :placeholder="__('Name or code')"></label>
-      <label v-if="usesCapacity">{{ __("Minimum capacity") }}<input type="number" min="0" v-model.number="capacity"></label>
-      <label v-for="field in featureFilters" :key="field.id">{{ field.label }}
-        <select v-if="field.type === 'Boolean'" v-model="featureValues[field.id]">
-          <option value="">{{ __("Any") }}</option><option value="true">{{ __("Yes") }}</option><option value="false">{{ __("No") }}</option>
-        </select>
-        <select v-else-if="field.options.length" v-model="featureValues[field.id]">
-          <option value="">{{ __("Any") }}</option><option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>
-        <input v-else v-model="featureValues[field.id]" :type="['Integer','Decimal'].includes(field.type) ? 'number' : 'text'">
-      </label>
-      <label class="dn-check"><input type="checkbox" v-model="availableOnly">{{ __("Free only") }}</label>
-    </div>
-
-    <div v-if="location && !resources.length && !busy" class="dn-empty">{{ __("No resources are available in this location.") }}</div>
-    <div v-else-if="location" class="dn-booking-grid">
+      <button type="submit" class="dn-primary btn btn-primary" :disabled="!location || !start || !end || busy">{{ __("Find resources") }}</button>
+    </form>
+    <div class="dn-booking-grid">
       <div class="dn-map-pane">
-        <div v-if="view==='map' && plan" class="dn-map-tools">
+        <div v-if="location && resources.length" class="dn-results-bar">
+          <nav class="dn-pills dn-switch" :aria-label="__('Resource display')">
+            <button type="button" v-for="choice in displays" :key="choice.id"
+              :aria-pressed="display===choice.id" :class="{active:display===choice.id}" @click="display=choice.id">
+              {{ choice.label }}
+            </button>
+          </nav>
+          <div class="dn-pills dn-refine">
+            <label class="dn-check"><input type="checkbox" v-model="availableOnly">{{ __("Free only") }}</label>
+            <label class="dn-check"><input type="checkbox" v-model="favoritesOnly">{{ __("Favorites") }}</label>
+            <button type="button" :aria-expanded="filtersOpen" data-cy="more-filters" @click="filtersOpen=!filtersOpen">
+              {{ __("Filters") }}<span v-if="filterCount"> ({{ filterCount }})</span>
+            </button>
+          </div>
+        </div>
+        <div class="dn-secondary" v-if="filtersOpen && resources.length">
+          <label>{{ __("Search resources") }}<input type="search" v-model.trim="search" :placeholder="__('Name or code')"></label>
+          <label v-if="usesCapacity">{{ __("Minimum capacity") }}<input type="number" min="0" v-model.number="capacity" placeholder="0"></label>
+          <label v-for="field in featureFilters" :key="field.id">{{ field.label }}
+            <select v-if="field.type === 'Boolean'" v-model="featureValues[field.id]">
+              <option value="">{{ __("Any") }}</option><option value="true">{{ __("Yes") }}</option><option value="false">{{ __("No") }}</option>
+            </select>
+            <select v-else-if="field.options.length" v-model="featureValues[field.id]">
+              <option value="">{{ __("Any") }}</option><option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+            <input v-else v-model="featureValues[field.id]" :type="['Integer','Decimal'].includes(field.type) ? 'number' : 'text'">
+          </label>
+          <button type="button" @click="resetFilters">{{ __("Reset filters") }}</button>
+        </div>
+
+        <div v-if="!location && !loading" class="dn-empty">{{ locations.length ? __("Choose a location to see its resources.") : __("You have no accessible locations.") }}</div>
+        <div v-else-if="loading && !resources.length" class="dn-empty" role="status">{{ __("Loading resources…") }}</div>
+        <div v-else-if="loadError" class="dn-notice dn-error" role="alert">{{ loadError }}</div>
+        <div v-else-if="!resources.length" class="dn-empty">{{ __("No resources are available in this location.") }}</div>
+        <div v-else-if="!filtered.length" class="dn-empty">
+          {{ __("No resources match these filters.") }}
+          <button type="button" @click="resetFilters">{{ __("Reset filters") }}</button>
+        </div>
+        <template v-else>
+        <div v-if="display==='map' && plan" class="dn-map-tools">
           <button type="button" :aria-label="__('Zoom out')" @click="zoomBy(0.8)">−</button>
           <button type="button" :aria-label="__('Reset zoom')" @click="resetViewport">{{ Math.round(zoom*100) }}%</button>
           <button type="button" :aria-label="__('Zoom in')" @click="zoomBy(1.25)">+</button>
         </div>
-        <svg v-if="view==='map' && plan" class="dn-map" :viewBox="viewBox" :aria-label="__('Floor plan')"
+        <svg :style="{aspectRatio:plan.width+'/'+plan.height}" v-if="display==='map' && plan" class="dn-map" :viewBox="viewBox" :aria-label="__('Floor plan')"
           @wheel.prevent="zoomBy($event.deltaY < 0 ? 1.08 : 0.92)" @pointerdown="panStart" @pointermove="panMove"
           @pointerup="panEnd" @pointercancel="panEnd">
           <image :href="plan.background" :width="plan.width" :height="plan.height" x="0" y="0" />
@@ -72,23 +93,26 @@
             <title v-if="s.resource">{{ resourceLabel(s.resource) }}</title>
           </g>
         </svg>
-        <div v-if="view==='map' && !plan" class="dn-empty">{{ __("No floor plan has been published.") }}</div>
-        <ul v-if="view!=='map' || !plan || unplaced.length || showList" class="dn-resource-list">
-          <li v-for="r in (view==='map' && plan && !showList ? unplaced : filtered)" :key="r.id">
+        <div v-if="display==='map' && !plan" class="dn-empty">{{ __("No floor plan has been published.") }}</div>
+        <ul v-if="display!=='map' || !plan || unplaced.length" class="dn-resource-list">
+          <li v-for="r in (display==='map' && plan ? unplaced : filtered)" :key="r.id">
             <button type="button" :class="{selected:selected?.id===r.id}" @click="selectResource(r.id)" :data-cy="'resource-'+r.code">
               <strong>{{ r.label }}</strong><span class="dn-state" :class="'dn-'+r.state">{{ stateLabel(r.state) }}</span>
-              <time v-if="view==='schedule'">{{ formatTime(displayStart, zone) }} – {{ formatTime(displayEnd, zone) }}</time>
+              <time v-if="display==='schedule'">{{ formatPeriod(displayStart, displayEnd, zone) }}</time>
             </button>
           </li>
         </ul>
-        <div class="dn-legend" v-if="view==='map' && plan">
-          <span v-for="code in states" :key="code" class="dn-state" :class="'dn-'+code">{{ stateLabel(code) }}</span>
-          <button type="button" @click="showList=!showList">{{ showList ? __("Hide list") : __("Show list") }}</button>
+        <div class="dn-legend" v-if="display==='map' && plan">
+          <span v-for="code in visibleStates" :key="code" class="dn-state" :class="'dn-'+code">{{ stateLabel(code) }}</span>
         </div>
+        </template>
       </div>
-      <aside class="dn-details">
-        <template v-if="selected">
+      <aside class="dn-details" ref="details">
+        <div v-if="selected" class="dn-row">
           <h2>{{ selected.label }}</h2>
+          <button type="button" class="dn-close" :aria-label="__('Close')" @click="closeDetails">×</button>
+        </div>
+        <template v-if="selected">
           <span class="dn-state" :class="'dn-'+selected.state">{{ stateLabel(selected.state) }}</span>
           <p v-if="selected.description">{{ selected.description }}</p>
           <p v-if="selected.pickup_location">{{ __("Pickup location") }} · {{ selected.pickup_location }}</p>
@@ -97,34 +121,39 @@
           <dl v-if="selected.features?.length" class="dn-features">
             <template v-for="f in selected.features" :key="f.id"><dt>{{ f.label }}</dt><dd>{{ featureText(f) }}</dd></template>
           </dl>
-          <button type="button" @click="favorite">{{ favoriteIds.includes(selected.id) ? __("Remove favorite") : __("Add to favorites") }}</button>
-          <button type="button" v-if="selected.state === 'free' && selected.can_book" class="dn-primary" data-cy="booking-add"
+          <button type="button" v-if="selected.state === 'free' && selected.can_book && !inBundle" :disabled="busy || loading" class="dn-primary btn btn-primary" data-cy="booking-add"
             @click="add(selected)">{{ __("Add to booking") }}</button>
-          <button type="button" v-if="selected.can_book && selected.capabilities.includes('Waitlist')" @click="joinQueue">
+          <button type="button" v-if="selected.can_waitlist" @click="joinQueue">
             {{ __("Join waiting list") }}</button>
           <button type="button" v-if="selected.state !== 'free'" @click="suggest">{{ __("Find an alternative") }}</button>
+          <div class="dn-pills dn-tools">
+          <button type="button" @click="favorite">{{ favoriteIds.includes(selected.id) ? __("Remove favorite") : __("Add to favorites") }}</button>
+          <button type="button" @click="showPolicy">{{ __("Effective policy") }}</button>
           <button type="button" @click="incidentOpen = !incidentOpen">{{ __("Report a problem") }}</button>
+          </div>
           <form v-if="incidentOpen" @submit.prevent="reportIncident">
             <label>{{ __("Problem description") }}<textarea v-model="incidentText" required></textarea></label>
             <button type="submit">{{ __("Send report") }}</button>
           </form>
-          <button type="button" @click="showPolicy">{{ __("Effective policy") }}</button>
           <dl v-if="policy" class="dn-policy"><template v-for="(value,key) in policy.values" :key="key">
-            <dt>{{ __(String(key)) }}</dt>
+            <dt>{{ policyLabel(String(key)) }}</dt>
             <dd>
-              <span>{{ typeof value === 'boolean' ? (value ? __('Yes') : __('No')) : value }}</span>
+              <span>{{ policyValue(String(key), value) }}</span>
               <small v-if="policy.sources?.[key]">
                 {{ __("Policy source") }} · {{ policySourceLabel(policy.sources[key]) }}
               </small>
             </dd>
           </template></dl>
         </template>
-        <p v-else>{{ __("Select a resource on the plan or in the list.") }}</p>
+
 
         <form v-if="bundle.length" class="dn-bundle" @submit.prevent="submit">
-          <h3>{{ editing ? __("Move booking") : __("Booking request") }}</h3>
+          <div class="dn-row">
+            <h3>{{ editing ? __("Move booking") : __("Booking request") }}</h3>
+            <button type="button" class="dn-close" :aria-label="__('Discard selection')" @click="discard">×</button>
+          </div>
           <div v-for="(line,i) in bundle" :key="line.key" class="dn-line">
-            <strong>{{ line.label }}</strong><button type="button" @click="bundle.splice(i,1)" :aria-label="__('Remove resource')">×</button>
+            <strong>{{ line.label }}</strong><button type="button" @click="removeResource(i)" :aria-label="__('Remove resource')">×</button>
             <label v-if="coordinator">{{ __("Recipient") }}<input type="email" v-model="line.beneficiary" list="dn-team"></label>
             <label v-if="line.choices.includes('Relocation')">{{ __("Destination") }}
               <select v-model="line.destination"><option value="">{{ __("Use pickup location") }}</option>
@@ -135,7 +164,7 @@
           <datalist id="dn-team"><option v-for="member in team" :key="member.id" :value="member.id">{{ member.label }}</option></datalist>
           <button v-if="team.length && coordinator" type="button" @click="suggestTeam">{{ __("Find nearby places for the team") }}</button>
           <label>{{ __("Purpose") }}<input v-model.trim="purpose" maxlength="140"></label>
-          <label v-if="usesCapacity">{{ __("Participants") }}<input type="number" v-model.number="participantCount" min="0"></label>
+          <label v-if="bundle.some(line=>line.choices.includes('Capacity'))">{{ __("Participants") }}<input type="number" v-model.number="participantCount" min="0"></label>
           <label class="dn-check" v-if="calendarEnabled && bundle.some(b=>b.choices.includes('Calendar')) && !eventId && !editing">
             <input type="checkbox" v-model="createEvent">{{ __("Create a calendar event") }}
           </label>
@@ -161,93 +190,104 @@
               <option value="all">{{ __("All future occurrences") }}</option>
             </select>
           </label>
-          <button class="dn-primary" :disabled="busy" data-cy="booking-confirm" type="submit">{{ editing ? __("Submit move") : __("Confirm booking") }}</button>
+          <button class="dn-primary btn btn-primary" :disabled="busy || loading || !location || !start || !end" data-cy="booking-confirm" type="submit">{{ editing ? __("Submit move") : __("Confirm booking") }}</button>
         </form>
+
+        <div v-if="!selected && !bundle.length" class="dn-personal-records">
+          <p v-if="recordsError" class="dn-error dn-notice" role="alert">{{ recordsError }}</p>
+          <p v-else-if="!recordsReady" role="status">{{ __("Loading bookings…") }}</p>
+          <template v-else>
+              <section class="dn-records" ref="myRecords">
+                <div class="dn-row">
+                  <h2>{{ __("My bookings") }}</h2>
+                  <button type="button" v-if="focusedBooking" @click="showAllBookings">{{ __("Show all") }}</button>
+                </div>
+                <p v-if="!bookings.length" class="dn-empty">{{ __("You have no bookings to show.") }}</p>
+                <article v-for="b in orderedBookings" :key="b.booking" class="dn-record" :data-booking="b.booking">
+                  <header><strong>{{ b.purpose || b.items[0]?.label || __("Booking") }}</strong><span>{{ __(b.status) }}</span></header>
+                  <p>{{ formatPeriod(b.starts_at, b.ends_at, b.timezone || zone) }}</p>
+                  <ul><li v-for="i in b.items" :key="i.id">{{ i.label }} · {{ __(i.status) }}
+                    <template v-if="i.mine">
+                      <button type="button" v-if="i.can_check_in" @click="checkIn(i.id)">{{ __("Check in") }}</button>
+                      <button type="button" v-if="i.can_check_out" @click="checkOut(i.id)">{{ __("Release now") }}</button>
+                    </template>
+                  </li></ul>
+                  <template v-if="b.project && path.startsWith('/app')">
+                    <button type="button" :aria-expanded="materials?.booking===b.booking" @click="toggleMaterials(b.booking)">
+                      {{ __("Meeting notes and documents") }}
+                    </button>
+                    <div v-if="materials?.booking===b.booking">
+                      <ul v-if="materials.meeting_notes.length || materials.documents.length">
+                        <li v-for="note in materials.meeting_notes" :key="note">
+                          <a :href="'/app/meeting-notes/'+encodeURIComponent(note)">{{ note }}</a>
+                        </li>
+                        <li v-for="document in materials.documents" :key="document.revision">
+                          <a :href="documentUrl(document)">{{ document.title }}</a>
+                        </li>
+                      </ul>
+                      <p v-else>{{ __("No linked meeting notes or documents.") }}</p>
+                      <button type="button" v-if="materials.can_link_meeting" @click="linkMeeting(b.booking)">
+                        {{ __("Link meeting notes") }}
+                      </button>
+                    </div>
+                  </template>
+                  <div v-if="b.own && ['Confirmed','Pending Approval','In Use','Partially Completed'].includes(b.status)" class="dn-pills">
+                    <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)">{{ __("Move booking") }}</button>
+                    <button type="button" v-if="b.can_extend" @click="openExtension(b)">{{ __("Extend booking") }}</button>
+                    <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking,b.pending_extension)">
+                      {{ b.pending_extension ? __("Withdraw pending extension") : __("Withdraw pending move") }}
+                    </button>
+                    <button type="button" @click="cancel(b.booking,0)">{{ __("Cancel booking") }}</button>
+                    <button type="button" v-if="b.event" @click="cancel(b.booking,1)">{{ __("Release resources and keep meeting") }}</button>
+                    <button type="button" v-if="b.series" @click="cancelSeries(b.booking)">{{ __("Cancel this and future occurrences") }}</button>
+                  </div>
+                  <form v-if="extending===b.booking" class="dn-pills" @submit.prevent="extend(b.booking)">
+                    <label>{{ __("New end time") }}<input type="datetime-local" v-model="extendTo" required></label>
+                    <button type="submit" :disabled="busy">{{ __("Extend booking") }}</button>
+                    <button type="button" @click="extending=''">{{ __("Cancel") }}</button>
+                  </form>
+                </article>
+              </section>
+
+              <section v-if="!focusedBooking" class="dn-records" ref="waiting">
+
+                <h2>{{ __("Waiting list") }}</h2>
+                <p v-if="!queue.length" class="dn-empty">{{ __("You have no waiting list entries.") }}</p>
+                <article v-for="entry in queue" :key="entry.id" class="dn-record">
+                  <header><strong>{{ entry.label }}</strong><span>{{ __(entry.status) }}</span></header>
+                  <p>{{ formatPeriod(entry.starts_at,entry.ends_at,entry.timezone) }}</p>
+                  <p v-if="entry.offer_until && entry.status==='Offered'">{{ __("Offer expires") }} · {{ formatTime(entry.offer_until, entry.timezone) }}</p>
+                  <button type="button" v-if="entry.status==='Offered'" @click="respond(entry.id,1)">{{ __("Accept offer") }}</button>
+                  <button type="button" v-if="['Offered','Waiting'].includes(entry.status)" @click="respond(entry.id,0)">{{ __("Leave waiting list") }}</button>
+                </article>
+              </section>
+          </template>
+        </div>
       </aside>
     </div>
-    <div v-else class="dn-empty">{{ __("Choose a location to see its resources.") }}</div>
   </section>
 
-  <section v-if="['my','calendar'].includes(view)" class="dn-records">
-    <h2>{{ view==='calendar' ? __("Booking calendar") : __("My bookings") }}</h2>
-    <p v-if="!bookings.length" class="dn-empty">{{ __("You have no bookings to show.") }}</p>
-    <article v-for="b in bookings" :key="b.booking" class="dn-record" :data-booking="b.booking">
-      <header><strong>{{ b.purpose || __("Booking") }}</strong><span>{{ __(b.status) }}</span></header>
-      <p>{{ formatTime(b.starts_at,b.timezone || zone) }} – {{ formatTime(b.ends_at,b.timezone || zone) }}</p>
-      <ul><li v-for="i in b.items" :key="i.id">{{ i.label }} · {{ __(i.status) }}
-        <template v-if="i.mine">
-          <button type="button" v-if="i.status==='Confirmed'" @click="checkIn(i.id)">{{ __("Check in") }}</button>
-          <button type="button" v-if="['Checked In','Confirmed'].includes(i.status)" @click="checkOut(i.id)">{{ __("Release now") }}</button>
-        </template>
-      </li></ul>
-      <template v-if="b.project && path.startsWith('/app')">
-        <button type="button" :aria-expanded="materials?.booking===b.booking" @click="toggleMaterials(b.booking)">
-          {{ __("Meeting notes and documents") }}
-        </button>
-        <div v-if="materials?.booking===b.booking">
-          <ul v-if="materials.meeting_notes.length || materials.documents.length">
-            <li v-for="note in materials.meeting_notes" :key="note">
-              <a :href="'/app/meeting-notes/'+encodeURIComponent(note)">{{ note }}</a>
-            </li>
-            <li v-for="document in materials.documents" :key="document.revision">
-              <a :href="documentUrl(document)">{{ document.title }}</a>
-            </li>
-          </ul>
-          <p v-else>{{ __("No linked meeting notes or documents.") }}</p>
-          <button type="button" v-if="materials.can_link_meeting" @click="linkMeeting(b.booking)">
-            {{ __("Link meeting notes") }}
-          </button>
-        </div>
-      </template>
-      <div v-if="b.own && ['Confirmed','Pending Approval','In Use','Partially Completed'].includes(b.status)" class="dn-pills">
-        <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)">{{ __("Move booking") }}</button>
-        <button type="button" v-if="b.can_extend" @click="openExtension(b)">{{ __("Extend booking") }}</button>
-        <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking,b.pending_extension)">
-          {{ b.pending_extension ? __("Withdraw pending extension") : __("Withdraw pending move") }}
-        </button>
-        <button type="button" @click="cancel(b.booking,0)">{{ __("Cancel booking") }}</button>
-        <button type="button" v-if="b.event" @click="cancel(b.booking,1)">{{ __("Release resources and keep meeting") }}</button>
-        <button type="button" v-if="b.series" @click="cancelSeries(b.booking)">{{ __("Cancel this and future occurrences") }}</button>
-      </div>
-      <form v-if="extending===b.booking" class="dn-pills" @submit.prevent="extend(b.booking)">
-        <label>{{ __("New end time") }}<input type="datetime-local" v-model="extendTo" required></label>
-        <button type="submit" :disabled="busy">{{ __("Extend booking") }}</button>
-        <button type="button" @click="extending=''">{{ __("Cancel") }}</button>
-      </form>
-    </article>
-  </section>
-
-  <section v-if="view==='queue'" class="dn-records">
-    <h2>{{ __("Waiting list") }}</h2>
-    <p v-if="!queue.length" class="dn-empty">{{ __("You have no waiting list entries.") }}</p>
-    <article v-for="entry in queue" :key="entry.id" class="dn-record">
-      <header><strong>{{ entry.resource || entry.location }}</strong><span>{{ __(entry.status) }}</span></header>
-      <p>{{ formatTime(entry.starts_at,zone) }} – {{ formatTime(entry.ends_at,zone) }}</p>
-      <button type="button" v-if="entry.status==='Offered'" @click="respond(entry.id,1)">{{ __("Accept offer") }}</button>
-      <button type="button" v-if="['Offered','Waiting'].includes(entry.status)" @click="respond(entry.id,0)">{{ __("Leave waiting list") }}</button>
-    </article>
-  </section>
   <section v-if="view==='equipment'" class="dn-records">
     <h2>{{ __("Equipment in my custody") }}</h2>
-    <p v-if="!equipment.length" class="dn-empty">{{ __("You have no issued equipment.") }}</p>
+    <p v-if="!busy && !error && !equipment.length" class="dn-empty">{{ __("You have no issued equipment.") }}</p>
     <article v-for="item in equipment" :key="item.item" class="dn-record">
-      <header><strong>{{ item.resource }}</strong><span>{{ __(item.status) }}</span></header>
-      <p>{{ __("Return by") }} · {{ formatTime(item.return_by,zone) }}</p>
+      <header><strong>{{ item.label }}</strong><span>{{ __(item.status) }}</span></header>
+      <p>{{ __("Return by") }} · {{ formatTime(item.return_by,item.timezone) }}</p>
     </article>
   </section>
   <section v-if="view==='assignments'" class="dn-records">
     <h2>{{ __("Assigned resources") }}</h2>
-    <p v-if="!assignments.length" class="dn-empty">{{ __("You have no assigned resources.") }}</p>
+    <p v-if="!busy && !error && !assignments.length" class="dn-empty">{{ __("You have no assigned resources.") }}</p>
     <article v-for="item in assignments" :key="item.id" class="dn-record">
       <header><strong>{{ item.label }}</strong><span>{{ item.location }}</span></header>
-      <p>{{ formatTime(item.starts_at,zone) }} – {{ formatTime(item.ends_at,zone) || __("Without end date") }}</p>
+      <p>{{ formatTime(item.starts_at,item.timezone) }} – {{ formatTime(item.ends_at,item.timezone) || __("Without end date") }}</p>
       <form class="dn-pills" @submit.prevent="releaseAssignment(item)">
-        <label>{{ __("Start") }}<input type="datetime-local" v-model="releaseStart" required></label>
-        <label>{{ __("End") }}<input type="datetime-local" v-model="releaseEnd" required></label>
+        <label>{{ __("Start") }}<input type="datetime-local" v-model="item.releaseStart" required></label>
+        <label>{{ __("End") }}<input type="datetime-local" v-model="item.releaseEnd" required></label>
         <button type="submit">{{ __("Open for booking") }}</button>
       </form>
       <ul><li v-for="part in item.releases" :key="part.id">
-        {{ formatTime(part.starts_at,zone) }} – {{ formatTime(part.ends_at,zone) }}
+        {{ formatTime(part.starts_at,item.timezone) }} – {{ formatTime(part.ends_at,item.timezone) }}
         <button type="button" @click="revokeAssignment(part.id)">{{ __("Withdraw release") }}</button>
       </li></ul>
     </article>
@@ -256,32 +296,46 @@
     <h2>{{ qr.label }}</h2>
     <p v-if="!qr.items.length">{{ __("No active booking was found for this resource.") }}</p>
     <article v-for="i in qr.items" :key="i.id" class="dn-record">
-      <p>{{ formatTime(i.starts_at,zone) }}</p>
-      <button type="button" class="dn-primary" @click="checkIn(i.id)">{{ __("Confirm arrival") }}</button>
+      <p>{{ formatTime(i.starts_at,qr.timezone) }}</p>
+      <button v-if="i.can_check_in" type="button" class="dn-primary" @click="checkIn(i.id)">{{ __("Confirm arrival") }}</button>
+      <span v-else>{{ __(i.status) }}</span>
     </article>
   </section>
 </main>
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref, watch} from "vue";
-import {__, call, datetimeParts, formatTime, futureDefault, post, requestId} from "./client";
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
+import {__, call, datetimeParts, formatPeriod, formatTime, futureDefault, post, requestId} from "./client";
 
-const props = defineProps<{initial?: {locations: any[]; preferences: any; capabilities: any}}>();
+const props = defineProps<{page?: any; initial?: {locations: any[]; preferences: any; capabilities: any}}>();
 const params = new URL(window.location.href).searchParams;
 const eventId = params.get("event");
-let linkedBooking = "";
 const projectId = params.get("project");
 const assetId = params.get("asset");
 let initialResource = "";
 const path = window.location.pathname;
-const token = path.includes("/booking/resource/") ? decodeURIComponent(path.split("/").pop() || "") : "";
-const reservationId = path.includes("/booking/reservation/") ? decodeURIComponent(path.split("/").pop() || "") : "";
-const views: Record<string, string> = {my:"my", waitlist:"queue", assignments:"assignments", equipment:"equipment", favorites:"favorites", resource:"qr", reservation:"my"};
-const view = ref(views[path.split("/")[2]] || "map");
-const tabs = [{id:"map",label:__("Map")},{id:"list",label:__("List")},{id:"schedule",label:__("Schedule")},
-    {id:"calendar",label:__("Calendar")},{id:"my",label:__("My bookings")},{id:"favorites",label:__("Favorites")},
-    {id:"queue",label:__("Waiting list")},{id:"assignments",label:__("Assigned resources")},{id:"equipment",label:__("Equipment")}];
+const parts = path.split("/");
+const entry = props.page ? params.get("view") : parts[2];
+const token = props.page ? params.get("resource") : entry === "resource" ? decodeURIComponent(parts[3] || "") : "";
+const focusedBooking = ref(props.page ? params.get("reservation") : entry === "reservation" ? decodeURIComponent(parts[3] || "") : "");
+const view = ref(token ? "qr" : entry === "assignments" || entry === "equipment" ? entry : "main");
+const tabs = [
+    {id:"main", label:__("Booking")},
+    {id:"assignments", label:__("Assigned resources")},
+    {id:"equipment", label:__("Equipment in my custody")},
+];
+const displays = [{id:"map",label:__("Map")}, {id:"list",label:__("List")}, {id:"schedule",label:__("Schedule")}];
+const display = ref("map");
+const favoritesOnly = ref(entry === "favorites");
+const filtersOpen = ref(false);
+const loading = ref(true);
+const loadError = ref("");
+const recordsReady = ref(false);
+const recordsError = ref("");
+const details = ref<HTMLElement>();
+const waiting = ref<HTMLElement>();
+const myRecords = ref<HTMLElement>();
 const states = ["free","mine","busy","held","assigned","partial","unavailable"];
 const labels: Record<string,string> = {free:__("Free"),mine:__("My booking"),busy:__("Busy"),held:__("On hold"),
     assigned:__("Assigned"),partial:__("Partly busy"),unavailable:__("Unavailable")};
@@ -295,7 +349,7 @@ const materials = ref<{
     documents: {document: string, revision: string, title: string}[],
     can_link_meeting: boolean,
 } | null>(null);
-const assignments = ref<any[]>([]), releaseStart = ref(""), releaseEnd = ref("");
+const assignments = ref<any[]>([]);
 const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string|number>>({});
 const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
 const location = ref(""), category = ref(""), purpose = ref(""), originLabel = ref(""), editing = ref("");
@@ -303,22 +357,38 @@ const editingSeries = ref(""), editScope = ref("one"), extending = ref(""), exte
 const zone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone), start = ref(""), end = ref("");
 const displayStart = ref(""), displayEnd = ref(""), error = ref(""), notice = ref(""), search = ref("");
 const incidentText = ref(""), incidentOpen = ref(false), createEvent = ref(false), calendarEnabled = ref(false), coordinator = ref(false);
-const availableOnly = ref(false), showList = ref(false), busy = ref(false), skipHolidays = ref(false);
-const repeat = ref(""), repeatCount = ref(4), participantCount = ref(0), capacity = ref(0);
+const availableOnly = ref(false), busy = ref(false), skipHolidays = ref(false);
+const repeat = ref(""), repeatCount = ref(4), participantCount = ref(0), capacity = ref<number | string>("");
 const zoom = ref(1), pan = ref({x:0,y:0});
 let pointer: {x:number;y:number;id:number} | undefined;
 let refreshTimer: number | undefined;
 let generation = 0;
-const isSearch = computed(()=>["map","list","schedule","favorites"].includes(view.value));
+const locationLabel = computed(()=>locations.value.find(place=>place.id===location.value)?.label);
+const filterCount = computed(()=>[search.value, capacity.value, ...Object.values(featureValues.value)].filter(Boolean).length);
+const inBundle = computed(()=>bundle.value.some(line=>line.resource===selected.value?.id));
+const orderedBookings = computed(()=>{
+    const now = Date.now();
+    const upcoming = (record:any) => Date.parse(record.ends_at) > now &&
+        ["Confirmed", "Pending Approval", "In Use", "Partially Completed"].includes(record.status);
+    return [...bookings.value].sort((a,b)=>{
+        const first = upcoming(a), second = upcoming(b);
+        if (first !== second) return first ? -1 : 1;
+        return (first ? 1 : -1) * (Date.parse(a.starts_at) - Date.parse(b.starts_at));
+    });
+});
 const types = computed(()=>[...new Map(resources.value.map(r=>[r.type,{id:r.type,label:r.type_label}])).values()]);
 const usesCapacity = computed(()=>resources.value.some(r=>r.capabilities.includes("Capacity")));
 const filtered = computed(()=>resources.value.filter(r=>
     (!category.value || r.type===category.value) && (!availableOnly.value || r.state === "free") &&
-    (view.value!=="favorites" || favoriteIds.value.includes(r.id)) && Number(r.capacity)>=Number(capacity.value || 0) &&
+    (!favoritesOnly.value || favoriteIds.value.includes(r.id)) && Number(r.capacity)>=Number(capacity.value || 0) &&
     (!search.value || (r.label+" "+r.code).toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) &&
     Object.entries(featureValues.value).every(([key,value])=>value==="" || r.features?.some((f:any)=>
         f.id === key && (Array.isArray(f.value) ? f.value.includes(value) : String(f.value)===String(value))))
 ));
+const visibleStates = computed(()=>{
+    const used = new Set(filtered.value.map(resource=>resource.state));
+    return states.filter(state=>used.has(state));
+});
 const byId = computed(()=>new Map(filtered.value.map(r=>[r.id,r])));
 const visibleShapes = computed(()=>plan.value?.objects.filter((s:any)=>!s.resource || byId.value.has(s.resource)) || []);
 const unplaced = computed(()=>{
@@ -358,9 +428,15 @@ function featureText(record:any){
 }
 
 async function reload() {
-    if (!location.value || !start.value || !end.value) return;
+    clearTimeout(refreshTimer);
     const id = ++generation;
-    await run(async()=>{
+    loadError.value = "";
+    if (!location.value || !start.value || !end.value) {
+        loading.value = false;
+        return;
+    }
+    loading.value = true;
+    try {
         const args={location:location.value,starts_at:start.value,ends_at:end.value};
         const [space, available, catalog] = await Promise.all([
             call("maps.get_published",{location:args.location}).catch((e:any)=>{if(e.status===403)return null; throw e;}),
@@ -369,6 +445,7 @@ async function reload() {
         ]);
         if(id!==generation || args.location!==location.value) return;
         const previous=selected.value?.id || initialResource;
+        initialResource="";
         const richer=new Map(catalog.resources.map((r:any)=>[r.id,r]));
         resources.value=available.resources.map((r:any)=>({...r,...(richer.get(r.id)||{}),state:r.state,occupants:r.occupants}));
         selected.value=resources.value.find(r=>r.id===previous)||null;
@@ -376,19 +453,56 @@ async function reload() {
         displayStart.value=available.starts_at; displayEnd.value=available.ends_at;
         if(plan.value?.id !== space?.id) resetViewport();
         plan.value=space;
-    });
+    } catch (problem) {
+        if (id!==generation) return;
+        resources.value=[];
+        closeDetails();
+        plan.value=null;
+        loadError.value=(problem as Error).message;
+    } finally {
+        if (id===generation) loading.value=false;
+    }
+}
+
+let recordsRevision=0;
+async function refreshRecords() {
+    const id=++recordsRevision;
+    recordsError.value="";
+    const booking=focusedBooking.value;
+    try {
+        const [mine,entries] = await Promise.all([
+            booking ? call("bookings.get",{booking}).then(record=>[record]) : call("bookings.list_my"),
+            booking ? [] : call("waitlist.list_my"),
+        ]);
+        if(id!==recordsRevision) return;
+        bookings.value=mine;
+        queue.value=entries;
+    } catch (problem) {
+        if(id!==recordsRevision) return;
+        bookings.value=[];
+        queue.value=[];
+        recordsError.value=(problem as Error).message;
+    } finally {
+        if(id===recordsRevision) recordsReady.value=true;
+    }
 }
 
 async function reloadTab() {
-    if(view.value==="my" || view.value==="calendar") {
-        const booking=reservationId || linkedBooking;
-        bookings.value=booking && view.value==="my" ? [await call("bookings.get",{booking})] :
-            await call("bookings.list_my");
-    }
+    if(view.value==="main") await Promise.all([refreshRecords(), reload()]);
     if(view.value==="assignments") assignments.value=await call("assignments.list_my");
-    if(view.value==="queue") queue.value=await call("waitlist.list_my");
     if(view.value==="equipment") equipment.value=await call("equipment.list_my");
     if(view.value==="qr" && token) qr.value=await call("bookings.get_qr",{qr_token:token});
+}
+
+async function showAllBookings() {
+    focusedBooking.value="";
+    await refreshRecords();
+}
+
+function reveal(element?: HTMLElement) {
+    if(element && window.matchMedia("(max-width: 860px)").matches) {
+        element.scrollIntoView({block:"start"});
+    }
 }
 
 async function loadMaterials(booking: string) {
@@ -414,32 +528,89 @@ function documentUrl({document, revision}: {document: string, revision: string})
 }
 
 function remember(){
-    post("configuration.save_preferences",{values:{favorites:favoriteIds.value,location:location.value,
-        type:category.value,view:isSearch.value ? view.value : undefined}}).catch(()=>{});
+    return post("configuration.save_preferences",{values:{favorites:favoriteIds.value,location:location.value,
+        type:category.value,view:display.value}});
 }
-function chooseView(tab:string){
-    const wasSearching=isSearch.value;
+async function chooseView(tab:string){
     view.value=tab;
-    if(isSearch.value){
-        remember();
-        if(!wasSearching)reload();
-    }else run(reloadTab);
+    if(tab==="main" && focusedBooking.value) focusedBooking.value="";
+    await run(reloadTab);
 }
-function selectResource(id:string){selected.value=resources.value.find(r=>r.id===id);policy.value=null;incidentOpen.value=false;}
-function favorite(){
+function resetFilters(){
+    category.value="";
+    search.value="";
+    capacity.value="";
+    featureValues.value={};
+    availableOnly.value=false;
+    favoritesOnly.value=false;
+}
+function closeDetails(){
+    selected.value=null;
+    policy.value=null;
+    incidentOpen.value=false;
+    incidentText.value="";
+}
+async function selectResource(id:string){
+    closeDetails();
+    selected.value=byId.value.get(id);
+    await nextTick();
+    reveal(details.value);
+}
+async function favorite(){
     const id=selected.value.id;
-    favoriteIds.value=favoriteIds.value.includes(id)?favoriteIds.value.filter(r=>r!==id):[...favoriteIds.value,id]; remember();
+    const previous=favoriteIds.value;
+    favoriteIds.value=previous.includes(id)?previous.filter(r=>r!==id):[...previous,id];
+    try {
+        await remember();
+    } catch (problem) {
+        favoriteIds.value=previous;
+        error.value=(problem as Error).message;
+    }
 }
 function add(r:any){
     if(bundle.value.some(x=>x.resource===r.id))return;
     bundle.value.push({key:r.id,resource:r.id,label:r.label,beneficiary:"",destination:"",choices:r.capabilities});
+    closeDetails();
+}
+function discard(){
+    bundle.value=[];
+    bundleConflict.value=null;
+    editing.value="";
+    editingSeries.value="";
+    repeat.value="";
+    occurrences.value=[];
+    excluded.value=[];
+    participantCount.value=0;
+    createEvent.value=false;
+    purpose.value=eventId ? originLabel.value : "";
+    closeDetails();
+}
+function removeResource(index:number){
+    const [removed]=bundle.value.splice(index,1);
+    for(const line of bundle.value){
+        if(line.destination===removed.resource) line.destination="";
+    }
+    if(!bundle.value.length) discard();
+}
+function policyLabel(key:string){
+    const label=__(key);
+    return label===key ? key.replaceAll("_"," ").replace(/^./, c=>c.toUpperCase()) : label;
+}
+function policyValue(key:string, value:any) {
+    if (typeof value === "boolean") return value ? __("Yes") : __("No");
+    if (key==="hours") return value.map(([day,from,to]:string[])=>[__(day),from.slice(0,-3)+"–"+to.slice(0,-3)].join(" ")).join(", ");
+    if (Array.isArray(value)) return value.join(", ");
+    return value;
 }
 async function showPolicy(){
     if(policy.value){policy.value=null;return;}
     const resource=selected.value.id;
     const result=await run(()=>call("configuration.get_effective_policy",{resource}));
     if(result && selected.value?.id===resource){
-        policy.value={values:result.values||result,sources:result.sources,labels:result.source_labels};
+        const values = Object.entries(result.values||result).filter(([,v])=>
+            v!==null && v!=="" && (!Array.isArray(v) || v.length)
+        );
+        policy.value={values:Object.fromEntries(values),sources:result.sources,labels:result.source_labels};
     }
 }
 function policySourceLabel(id:string){return id==="default" ? __("Site default") : policy.value?.labels?.[id] || id;}
@@ -473,13 +644,21 @@ async function submit(){
                 if (problem.detail?.alternatives) bundleConflict.value = problem.detail;
                 throw problem;
             });
-        bundle.value=[];editing.value="";editingSeries.value="";repeat.value="";occurrences.value=[];excluded.value=[];
-        view.value="my";await reloadTab();
+        discard();
+        focusedBooking.value="";
+        await reloadTab();
         notice.value=result.status==="Pending Approval"?__("The booking is waiting for approval."):__("The booking is confirmed.");
     });
 }
-async function joinQueue(){await run(()=>post("waitlist.join",{location:location.value,resource:selected.value?.id,
-    starts_at:start.value,ends_at:end.value,request_id:requestId()}),__("Added to the waiting list."));}
+async function joinQueue(){
+    await run(async()=>{
+        await post("waitlist.join",{location:selected.value.location,resource:selected.value.id,
+            starts_at:displayStart.value,ends_at:displayEnd.value,request_id:requestId()});
+        closeDetails();
+        focusedBooking.value="";
+        await refreshRecords();
+    },__("Added to the waiting list."));
+}
 async function suggest(){
     await run(async()=>{
         const result=await call("availability.suggest",{location:location.value,starts_at:start.value,ends_at:end.value,resource_type: selected.value.type});
@@ -506,7 +685,8 @@ async function edit(b:any){await run(async()=>{
     start.value=datetimeParts(b.starts_at,locationZone);end.value=datetimeParts(b.ends_at,locationZone);
     bundle.value=b.items.filter(i=>i.status==="Confirmed").map(i=>({key:i.id,resource:i.resource,label:i.label,
         beneficiary:i.beneficiary,destination:i.destination,choices:resources.value.find(r=>r.id===i.resource)?.capabilities||[]}));
-    view.value="map";
+    display.value="map";
+    await reload();
 });}
 function openExtension(booking:any){
     extending.value=booking.booking;
@@ -526,24 +706,28 @@ async function withdrawMove(booking:string,extension=false){
         await reloadTab();
     },extension ? __("The pending extension was withdrawn.") : __("The pending move was withdrawn."));
 }
+async function confirmAction(message:string) {
+    if (!props.page) return window.confirm(message);
+    return new Promise<boolean>(resolve=>(window as any).frappe.confirm(message,()=>resolve(true),()=>resolve(false)));
+}
 async function cancel(booking:string,keep_event:number){
-    if(!window.confirm(__("Cancel the selected booking?")))return;
+    if(!await confirmAction(__("Cancel the selected booking?")))return;
     await run(async()=>{await post("bookings.cancel",{booking,keep_event,request_id:requestId()});await reloadTab();},__("The booking was cancelled."));
 }
 async function cancelSeries(booking:string){
-    if(!window.confirm(__("Cancel this and future occurrences?")))return;
+    if(!await confirmAction(__("Cancel this and future occurrences?")))return;
     await run(async()=>{await post("series.update",{booking,mode:"future",cancel:1,request_id:requestId()});await reloadTab();});
 }
 async function checkIn(item:string){await run(async()=>{
-    await post("bookings.check_in",{item,qr_token:token||undefined,request_id:requestId()});
-    if(view.value==="qr") view.value="my";
+    await post("bookings.check_in",{item,qr_token:view.value==="qr" ? token : undefined,request_id:requestId()});
+    if(view.value==="qr") view.value="main";
     await reloadTab();
 },__("Arrival recorded."));}
 async function checkOut(item:string){await run(async()=>{
     await post("bookings.check_out",{item,request_id:requestId()});await reloadTab();
 },__("The remaining time was released."));}
 async function releaseAssignment(item:any){await run(async()=>{
-    await post("assignments.release",{assignment:item.id,starts_at:releaseStart.value,ends_at:releaseEnd.value,request_id:requestId()});
+    await post("assignments.release",{assignment:item.id,starts_at:item.releaseStart,ends_at:item.releaseEnd,request_id:requestId()});
     await reloadTab();
 },__("The assigned resource is open for booking."));}
 async function revokeAssignment(release:string){await run(async()=>{
@@ -553,31 +737,73 @@ async function respond(entry:string,accept:number){await run(async()=>{
     await post("waitlist.respond",{entry,accept,request_id:requestId()});await reloadTab();
 });}
 let initializing = true;
-function scheduleRefresh(){ clearTimeout(refreshTimer);refreshTimer=window.setTimeout(()=>isSearch.value && reload(),600); }
+let disposed = false;
+function scheduleRefresh(){
+    clearTimeout(refreshTimer);
+    refreshTimer=window.setTimeout(()=>{
+        if(view.value==="main" && !busy.value) void reloadTab();
+    },600);
+}
 watch(location,()=>{
     const loc=locations.value.find(l=>l.id===location.value);
     if(loc)zone.value=loc.timezone;
-    category.value="";featureValues.value={};selected.value=null;
+    if(initializing) return;
+    generation++;
+    resetFilters();
+    closeDetails();
+    resources.value=[];
+    featureFilters.value=[];
+    plan.value=null;
+    loadError.value="";
+    loading.value=Boolean(loc);
+    if(!editing.value) discard();
     if(!start.value || !end.value) [start.value,end.value]=futureDefault(zone.value);
-    if(!initializing){remember();scheduleRefresh();}
+    remember().catch(problem=>{error.value=problem.message;});
+    scheduleRefresh();
+},{flush:"sync"});
+watch([start,end],()=>{
+    if(initializing) return;
+    generation++;
+    loading.value=true;
+    scheduleRefresh();
 });
-watch([repeat,repeatCount,purpose,skipHolidays,start,end],()=>{occurrences.value=[];excluded.value=[];});
+watch([repeat,repeatCount,purpose,skipHolidays,start,end,bundle],()=>{occurrences.value=[];excluded.value=[];},{deep:true});
+watch(byId, visible=>{
+    if(selected.value && !visible.has(selected.value.id)) closeDetails();
+});
+function setupDesk(flags:any) {
+    if (!props.page) return;
+    const page=props.page;
+    const frappe=(window as any).frappe;
+    const permits=(...actions:string[])=>flags.administrator || actions.some(action=>flags.operations.includes(action));
+    if (permits("Manage Bookings","Operate","View Reports")) {
+        page.add_menu_item(__("Booking Operations"),()=>frappe.set_route("booking-operations"));
+    }
+    if (permits("View Reports")) {
+        page.add_menu_item(__("Resource Utilization"),()=>frappe.set_route("query-report","Resource Utilization"));
+    }
+    if (permits("Edit Map","Manage Resources")) {
+        page.add_menu_item(__("Booking Configuration"),()=>frappe.set_route("booking-configuration"));
+    }
+    page.add_menu_item(__("Refresh"),()=>run(reloadTab));
+}
 onMounted(async()=>{
     await run(async()=>{
         const boot = props.initial;
         const [permitted, prefs, flags] = boot ? [boot.locations, boot.preferences, boot.capabilities] :
             await Promise.all([call("locations.list_allowed"),call("configuration.get_preferences"),call("configuration.get_capabilities")]);
         locations.value=permitted;favoriteIds.value=prefs.favorites||[];
+        setupDesk(flags);
         calendarEnabled.value=flags.calendar && path.startsWith("/app");
         coordinator.value=flags.administrator || flags.operations.includes("Book for Others");
         const requested = params.get("location");
-        location.value = permitted.find((place:any)=>place.id===requested)?.id || prefs.location || permitted[0]?.id || "";
+        location.value = permitted.find((place:any)=>place.id===requested)?.id || permitted.find((place:any)=>place.id===prefs.location)?.id || permitted[0]?.id || "";
         zone.value=permitted.find((p:any)=>p.id===location.value)?.timezone || zone.value;
         [start.value,end.value]=futureDefault(zone.value);
         if(eventId){
             const info=await call("dinext_booking.integrations.calendar.event_context",{event:eventId});
             originLabel.value=info.subject;purpose.value=info.subject;
-            if(info.booking){linkedBooking=info.booking;view.value="my";}
+            if(info.booking) focusedBooking.value=info.booking;
             start.value=datetimeParts(info.starts_at,zone.value); if(info.ends_at)end.value=datetimeParts(info.ends_at,zone.value);
         }
         if(projectId && flags.projects){originLabel.value=projectId;team.value=await call("dinext_booking.integrations.projects.team",{project:projectId});}
@@ -585,10 +811,18 @@ onMounted(async()=>{
             const info=await call("dinext_booking.integrations.assets.asset_context",{asset:assetId});
             if(info){location.value=info.location;originLabel.value=info.label;initialResource=info.resource;}
         }
-        if(!isSearch.value)await reloadTab();
+        initializing=false;
+        await reloadTab();
     });
-    initializing = false;
-    if(isSearch.value)await reload();
+    if(disposed) return;
+    if(initializing) {
+        initializing=false;
+        loading.value=false;
+        recordsReady.value=true;
+    }
+    await nextTick();
+    if(entry==="waitlist") reveal(waiting.value);
+    if(entry==="my" || focusedBooking.value) reveal(myRecords.value);
     const realtime=(window as any).frappe?.realtime;
     realtime?.on("dinext_booking_availability_changed",scheduleRefresh);
     realtime?.on("dinext_booking_map_published",scheduleRefresh);
@@ -596,6 +830,9 @@ onMounted(async()=>{
     window.addEventListener("focus",scheduleRefresh);
 });
 onUnmounted(()=>{
+    disposed=true;
+    generation++;
+    recordsRevision++;
     clearTimeout(refreshTimer);window.removeEventListener("focus",scheduleRefresh);
     const realtime=(window as any).frappe?.realtime;
     realtime?.off("dinext_booking_availability_changed",scheduleRefresh);

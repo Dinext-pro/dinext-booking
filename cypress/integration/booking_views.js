@@ -60,6 +60,7 @@ it("VIEW-01 retains the chosen location, interval and filters between map, list 
     cy.login(data.portal, data.password);
     page();
     chooseSlot();
+    cy.get('[data-cy="more-filters"]').click();
     type().select(data.resource_type);
     search().type("Lab");
     minimum().clear().type("6");
@@ -93,6 +94,7 @@ it("VIEW-02 intersects availability, type, name, capacity and characteristic fil
     page();
     chooseSlot();
     view("List");
+    cy.get('[data-cy="more-filters"]').click();
     type().select(data.resource_type);
     search().type("Lab");
     minimum().clear().type("6");
@@ -160,7 +162,7 @@ it("VIEW-05 completes a booking on a 390-pixel viewport without horizontal overf
     cy.login(data.portal, data.password);
     page();
     chooseSlot(2);
-    cy.contains("button", "Show list").click();
+    view("List");
     cy.contains(LIST, data.label).click();
     cy.get(".dn-details h2").should("contain", data.label);
     cy.get('[data-cy="booking-add"]').click();
@@ -184,7 +186,12 @@ it("VIEW-06 exposes a keyboard target and readable state for each mapped resourc
     cy.get(SHAPES).first().focus().trigger("keydown", {key: "Enter"});
     cy.get(".dn-details").should("contain", data.label).and("contain", "Free");
     cy.get('[data-cy="booking-add"]').should("be.visible");
-    cy.get(".dn-legend").should("contain", "Free").and("contain", "Busy").and("contain", "Unavailable");
+    cy.get(SHAPES).then(shapes => {
+        const labels = new Set([...shapes].map(shape => shape.getAttribute("aria-label").split(" · ").at(-1)));
+        cy.get(".dn-legend .dn-state").should(states => {
+            expect([...states].map(item => item.textContent)).to.include.members([...labels]);
+        });
+    });
 });
 
 it("VIEW-07 changes Desk theme in place and renders the same controls in English and Russian", () => {
@@ -194,7 +201,7 @@ it("VIEW-07 changes Desk theme in place and renders the same controls in English
     });
     cy.login(data.analyst, data.password);
     page("/app/resource-booking");
-    cy.contains(".dn-booking h1", "Resource booking").should("be.visible");
+    cy.contains(".page-head .title-text", "My Bookings").should("be.visible");
     let lightBackground;
     cy.get(".dn-filters").first().invoke("css", "background-color").then(color => { lightBackground = color; });
     cy.window().then(win => {
@@ -210,7 +217,7 @@ it("VIEW-07 changes Desk theme in place and renders the same controls in English
     cy.get(SHAPES).should("have.length", 6);
     cy.login(data.russian, data.password);
     page("/app/resource-booking");
-    cy.contains(".dn-booking h1", "Бронирование ресурсов").should("be.visible");
+    cy.contains(".page-head .title-text", "Мои бронирования").should("be.visible");
     cy.contains(".dn-pills button", /^Расписание$/).should("be.visible");
 });
 
@@ -327,6 +334,7 @@ it("CFG-02 exposes an administrator-configured lab resource in catalog, map, fil
 it("CFG-04 filters the map and utilization report by a second custom resource type", () => {
     cy.login(data.analyst, data.password);
     page();
+    cy.get('[data-cy="more-filters"]').click();
     type().select(data.resource_type);
     cy.get(SHAPES).should("have.length", 5);
     cy.get(SHAPES).first().should("have.attr", "aria-label").and("include", data.label);
@@ -340,6 +348,7 @@ it("CFG-04 filters the map and utilization report by a second custom resource ty
 it("CFG-06 shows a configurable characteristic with its unit and matches its typed value", () => {
     cy.login(data.portal, data.password);
     page();
+    cy.get('[data-cy="more-filters"]').click();
     feature().type("2.5");
     cy.get(SHAPES).should("have.length", 5).first().click();
     cy.get(".dn-features").should("contain", data.feature_label).and("contain", "2.5 " + data.feature_uom);
@@ -358,11 +367,11 @@ it("CFG-08 displays the effective values and the sources of building and resourc
     page();
     cy.get(SHAPES).first().click();
     cy.contains("button", "Effective policy").click();
-    cy.contains(".dn-policy dt", /^buffer_before$/).next("dd").within(() => {
+    cy.contains(".dn-policy dt", /^Buffer before$/).next("dd").within(() => {
         cy.get("span").should("have.text", "0");
         cy.get("small").should("contain", data.resource_policy);
     });
-    cy.contains(".dn-policy dt", /^buffer_after$/).next("dd").within(() => {
+    cy.contains(".dn-policy dt", /^Buffer after$/).next("dd").within(() => {
         cy.get("span").should("have.text", "15");
         cy.get("small").should("contain", data.building_policy);
     });
@@ -396,27 +405,27 @@ it("I18N-06 keeps concurrent English and Russian sessions localized in portal, D
     function useLocale(user, heading, show, capacity, error) {
         cy.login(user, data.password);
         page();
-        cy.contains(".dn-booking h1", heading).should("be.visible");
+        cy.contains(".page-head .title-text", heading).should("be.visible");
         cy.call(API + "maps.get_published", {location: data.closed}).then(response => {
             expect(response.status).to.eq(403);
             const messages = JSON.parse(response.body._server_messages).map(message => JSON.parse(message).message);
             expect(messages.join(" ")).to.include(error);
         });
         page("/app/resource-booking");
-        cy.contains(".dn-booking h1", heading).should("be.visible");
+        cy.contains(".page-head .title-text", heading).should("be.visible");
         usage(show);
         cy.contains(".dn-operating th", capacity).should("be.visible");
     }
-    useLocale(data.analyst, "Resource booking", "Show report", "Capacity in Minutes", "You do not have access");
+    useLocale(data.analyst, "My Bookings", "Show report", "Capacity in Minutes", "You do not have access");
     cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie).to.exist; cy.wrap(cookie.value, {log: false}).as("englishSid"); });
-    useLocale(data.russian, "Бронирование ресурсов", "Показать отчёт", "Доступно минут", "У вас нет доступа");
+    useLocale(data.russian, "Мои бронирования", "Показать отчёт", "Доступно минут", "У вас нет доступа");
     cy.get("@englishSid").then(english => {
         cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie.value === english).to.eq(false); });
         cy.login(data.analyst, data.password);
         cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie.value === english).to.eq(true); });
     });
     page();
-    cy.contains(".dn-booking h1", "Resource booking").should("be.visible");
+    cy.contains(".page-head .title-text", "My Bookings").should("be.visible");
 });
 
 it("ACL-10 stops serving the map in the same session after group membership is revoked", () => {
@@ -431,4 +440,85 @@ it("ACL-10 stops serving the map in the same session after group membership is r
     cy.reload();
     cy.get(LOCATION).find("option").should("have.length", 1);
     cy.get("svg.dn-map").should("not.exist");
+});
+
+it("DESK-01 opens My Bookings from the workspace without a shortcut screen", () => {
+    cy.login(data.analyst, data.password);
+    cy.visit("/app/my-bookings");
+    cy.location("pathname").should("eq", "/app/resource-booking");
+    cy.get(LOCATION).should("be.visible");
+    cy.get(".dn-booking h1").should("not.exist");
+    cy.window().then(win => win.frappe.set_route("booking-operations"));
+    cy.get('[data-cy="operations-location"]').should("be.visible");
+    cy.window().then(win => win.frappe.set_route("my-bookings"));
+    cy.get(".dn-personal:visible").should("have.length", 1);
+});
+
+it("DESK-02 carries a portal deep link and its location into Desk", () => {
+    cy.login(data.analyst, data.password);
+    page("/booking/favorites");
+    cy.location("pathname").should("eq", "/app/resource-booking");
+    cy.get(LOCATION).should("have.value", data.location);
+    cy.contains("label", "Favorites").find("input").should("be.checked");
+    cy.contains(".dn-empty", "No resources match these filters.").should("be.visible");
+    cy.contains("button", "Reset filters").click();
+    cy.get(SHAPES).should("have.length", 6);
+    page("/booking/equipment");
+    cy.contains(".dn-records h2", "Equipment in my custody").should("be.visible");
+    cy.location("pathname").should("eq", "/app/resource-booking");
+});
+
+it("DESK-03 exposes the configuration workspace in Settings for an administrator", () => {
+    cy.login(data.editor, data.password);
+    cy.visit("/app/booking-configuration");
+    cy.window().should(win => {
+        const workspaces = win.frappe.boot.allowed_workspaces;
+        const settings = workspaces.find(row => row.name === "Booking Configuration");
+        expect(settings?.parent_page).to.equal("Settings");
+        expect(workspaces.map(row => row.name)).to.include("My Bookings")
+            .and.not.include("Booking Management").and.not.include("Booking");
+    });
+    for (const label of ["Booking Settings", "Booking Plan Editor", "Resource Types", "Location Access", "Policies"]) {
+        cy.contains(".shortcut-widget-box", label).should("be.visible");
+    }
+});
+
+it("PERSONAL-01 keeps a website user's chosen slot and refreshes the favorite on confirmation", () => {
+    cy.login(data.portal, data.password);
+    page();
+    chooseSlot(9);
+    cy.location("pathname").should("eq", "/booking");
+    cy.get(SHAPES).first().click();
+    cy.intercept("POST", "**/dinext_booking.api.v1.configuration.save_preferences").as("favorite");
+    cy.contains("button", "Add to favorites").click();
+    cy.wait("@favorite").its("response.statusCode").should("eq", 200);
+    cy.contains("label", "Favorites").find("input").check();
+    cy.get(SHAPES).should("have.length", 1);
+    cy.get('[data-cy="booking-add"]').click();
+    cy.get('[data-cy="booking-confirm"]').click();
+    cy.get(SHAPES).first().should("have.attr", "aria-label", data.label + " · My booking");
+    cy.get(".dn-record").should("contain", data.label);
+    cy.get(LOCATION).should("have.value", data.location);
+    cy.get(START).should("have.value", interval(9).starts_at.slice(0,16));
+});
+
+it("PERSONAL-02 keeps all personal sections within the mobile viewport", () => {
+    cy.viewport(360, 800);
+    cy.login(data.portal, data.password);
+    page();
+    cy.get(SHAPES).should("have.length", 6);
+    const fits = () => cy.get(".dn-personal").should(([root]) => {
+        expect(root.scrollWidth).to.be.at.most(root.clientWidth + 1);
+    });
+    cy.get(".dn-sections button").should("have.length", 3);
+    cy.get('[data-cy="more-filters"]').click();
+    fits();
+    view("List");
+    fits();
+    for (const section of ["Assigned resources", "Equipment in my custody"]) {
+        cy.contains(".dn-sections button", section).click();
+        cy.contains(".dn-records h2", section).should("be.visible");
+        cy.get(".dn-records .dn-empty").should("be.visible");
+        fits();
+    }
 });

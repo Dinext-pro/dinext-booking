@@ -4,7 +4,8 @@ import frappe
 from dinext_booking.i18n import _
 
 from .access import Access
-from .availability import CUSTODY
+from .catalog import resource_label
+from .policies import location_timezone
 from .core import change, fail, iso, json_value, now, row
 from .reservations import log_booking, status_from_items
 
@@ -25,6 +26,32 @@ def _context(name, user):
     return booking, item, resource
 
 
+def _check_in_window(item, policy):
+    return (item.starts_at - timedelta(minutes=policy["early_minutes"]),
+            min(item.ends_at, item.starts_at + timedelta(minutes=policy["late_minutes"])))
+
+
+def _allows_checkout(item, policy, clock):
+    if not policy["allow_checkout"] or policy["handover"]:
+        return False
+    return item.status == "Checked In" or (
+        item.status == "Confirmed" and clock >= item.starts_at and not policy["requires_check_in"]
+    )
+
+
+def available_actions(item, *, qr=False):
+    if item.status not in ("Confirmed", "Checked In"):
+        return {}
+    policy = json_value(item.policy_snapshot, expected=dict)
+    clock = now()
+    first, last = _check_in_window(item, policy)
+    return {
+        "can_check_in": bool(item.status == "Confirmed" and policy["requires_check_in"] and not policy["handover"]
+                             and (qr or not policy["requires_qr"]) and first <= clock < last),
+        "can_check_out": clock < item.ends_at and _allows_checkout(item, policy, clock),
+    }
+
+
 def check_in(name, user, token=None):
     _booking, item, resource = _context(name, user)
     if token and resource.qr_token != token:
@@ -37,9 +64,10 @@ def check_in(name, user, token=None):
     if policy["requires_qr"] and not token:
         fail("QR_REQUIRED", _("Scan the code on the resource before checking in."))
     clock = now()
-    if clock < item.starts_at - timedelta(minutes=policy["early_minutes"]):
+    first, last = _check_in_window(item, policy)
+    if clock < first:
         fail("CHECK_IN_EARLY", _("It is too early to check in."))
-    if clock >= min(item.ends_at, item.starts_at + timedelta(minutes=policy["late_minutes"])):
+    if clock >= last:
         fail("CHECK_IN_LATE", _("The check-in window has closed."))
     change("DN Booking Item", name, status="Checked In", checked_in_at=clock)
     status_from_items(item.booking)
@@ -55,9 +83,7 @@ def check_out(name, user):
         return {"item": name, "status": item.status}
     policy = json_value(item.policy_snapshot, expected=dict)
     clock = now()
-    if not policy["allow_checkout"] or item.status not in ("Checked In", "Confirmed") or (
-        item.status == "Confirmed" and (clock < item.starts_at or policy["requires_check_in"])
-    ) or policy["handover"] or item.status in CUSTODY:
+    if not _allows_checkout(item, policy, clock):
         fail("BOOKING_STATE", _("This position cannot be released from the attendance screen."))
     abandon_if_pending(booking, user)
     change("DN Booking Item", name, status="Released", completed_at=clock,
@@ -78,6 +104,8 @@ def qr_lookup(user, token):
     rows = frappe.get_all("DN Booking Item", filters={
         "resource": item.name, "beneficiary": user, "status": ("in", ("Confirmed", "Checked In")),
         "ends_at": (">", now()),
-    }, fields=["name", "booking", "starts_at"], order_by="starts_at asc", limit=20)
-    return {"resource": item.name, "label": item.display_name,
-            "items": [{"id": r.name, "booking": r.booking, "starts_at": iso(r.starts_at)} for r in rows]}
+    }, fields=["name", "booking", "starts_at", "ends_at", "status", "policy_snapshot"], order_by="starts_at asc", limit=20)
+    return {"resource": item.name, "label": resource_label(item.name, item.display_name),
+            "timezone": location_timezone(item.booking_location),
+            "items": [{"id": r.name, "booking": r.booking, "starts_at": iso(r.starts_at),
+                       "status": r.status, **available_actions(r, qr=True)} for r in rows]}

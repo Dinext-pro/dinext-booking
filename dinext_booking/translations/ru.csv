@@ -755,3 +755,25 @@ Return damaged,Вернуть с повреждением
 Recipient user ID,Учётная запись получателя
 Destination location ID,Код локации назначения
 Replace the unavailable resource,Заменить недоступный ресурс
+Location Types,Типы локаций
+Floor Plans,Планы помещений
+Assignments,Закрепления
+Resource Incidents,Инциденты с ресурсами
+Resource display,Отображение ресурсов
+Filters,Фильтры
+Reset filters,Сбросить фильтры
+You have no accessible locations.,У вас нет доступных локаций.
+Loading resources…,Загрузка ресурсов…
+Loading bookings…,Загрузка бронирований…
+No resources match these filters.,По выбранным фильтрам ресурсов нет.
+Close,Закрыть
+Discard selection,Очистить выбор
+Show all,Показать все
+Offer expires,Предложение действует до
+Refresh,Обновить
+hours,Часы работы
+groups,Группы согласующих
+holiday_list,Календарь праздников
+timezone,Часовой пояс
+Booking history,История бронирований
+View all bookings,Все бронирования

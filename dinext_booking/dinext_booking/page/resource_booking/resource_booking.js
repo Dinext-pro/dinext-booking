@@ -1,8 +1,27 @@
 frappe.pages["resource-booking"].on_page_load = function (wrapper) {
-    const page = frappe.ui.make_app_page({parent: wrapper, title: __("Resource Booking"), single_column: true});
+    const page = frappe.ui.make_app_page({parent: wrapper, title: __("My Bookings"), single_column: true});
     const element = document.createElement("div");
     page.body.get(0).appendChild(element);
-    frappe.require(["dinext_booking.bundle.css", "dinext_booking.bundle.js"], () =>
-        window["dinextBooking"].mount(element, "booking")
-    );
+
+    const assets = frappe.require(["dinext_booking.bundle.css", "dinext_booking.bundle.js"]);
+    let instance;
+    let revision = 0;
+    wrapper.open_booking = async () => {
+        const current = ++revision;
+        await assets;
+        if (current !== revision || frappe.get_route()[0] !== "resource-booking") return;
+        instance?.unmount();
+        page.clear_menu();
+        instance = await window.dinextBooking.mount(element, "booking", page);
+        if (current !== revision) instance?.unmount();
+    };
+    $(wrapper).on("hide", () => {
+        revision++;
+        instance?.unmount();
+        instance = null;
+    });
+};
+
+frappe.pages["resource-booking"].on_page_show = function (wrapper) {
+    wrapper.open_booking();
 };

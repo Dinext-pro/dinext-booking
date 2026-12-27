@@ -61,7 +61,10 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
                       p.busy_from > left or p.busy_until < right for p in position
                   ) else STATES_BY_REASON.get(reason, "unavailable"))
         data = project_resource(r, scope, category=categories[r.resource_type], can_book=r.name in bookable)
-        data.update(state=status, reason=reason)
+        data.update(state=status, reason=reason,
+                    can_waitlist=bool(r.name in bookable and status in {"busy", "held", "partial"}
+                                      and "Waitlist" in data["capabilities"] and policy["waitlist_enabled"]
+                                      and start > occupancy.clock))
         if r.name in occupant_resources and r.booking_location in occupant_places:
             data["occupants"] = [frappe.db.get_value("User", who, "full_name") for who in sorted({
                 p.beneficiary for p in position if p.status in ("Confirmed", "Checked In") and scope.same_occupant_scope(r, p.beneficiary)

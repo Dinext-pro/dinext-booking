@@ -14,5 +14,8 @@ Cypress.Commands.add("call", (method, args={}, type="GET", csrf) => {
         ...(type==="GET"?{qs:args}:{body:args}),
     });
     if(type==="GET"||csrf)return request(csrf);
-    return cy.get("#dinext-booking-portal").invoke("attr","data-csrf").then(request);
+    return cy.window().then(win => {
+        const token = win.document.getElementById("dinext-booking-portal")?.dataset.csrf || win.frappe.csrf_token;
+        return request(token);
+    });
 });

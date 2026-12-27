@@ -3,9 +3,7 @@ import Booking from "./Booking.vue";
 import Operations from "./Operations.vue";
 import {loadMessages,useClientMessages,usePortalToken} from "./client";
 
-async function mount(element, mode = "booking") {
-    if (element.dataset.mounted) return;
-    element.dataset.mounted = "1";
+async function mount(element, mode = "booking", page) {
     if (element.dataset.csrf) usePortalToken(element.dataset.csrf);
     const initial = element.dataset.bookingInitial ? JSON.parse(element.dataset.bookingInitial) : undefined;
     if (initial) {
@@ -13,7 +11,9 @@ async function mount(element, mode = "booking") {
     } else {
         try { await loadMessages(); } catch { /* use the platform dictionary until the session is active */ }
     }
-    createApp(mode === "operations" ? Operations : Booking, initial ? {initial} : undefined).mount(element);
+    const app = createApp(mode === "operations" ? Operations : Booking, mode === "booking" ? {initial, page} : {});
+    app.mount(element);
+    return app;
 }
 
 window.dinextBooking = {mount};

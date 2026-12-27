@@ -4,6 +4,7 @@ from frappe.utils import cint
 
 from dinext_booking import attendance, extensions, reservations
 from dinext_booking.access import Access
+from dinext_booking.catalog import resource_label
 from dinext_booking.core import actor, command, iso, json_value
 from dinext_booking.integrations import projects
 from dinext_booking.reservations import version_items
@@ -39,7 +40,8 @@ def _view(user, booking, items):
                        "location": i.booking_location,
                        "beneficiary": i.beneficiary if organizer else None,
                        "destination": i.destination if organizer else None,
-                       "label": frappe.db.get_value("DN Resource", i.resource, "display_name")}
+                       "label": resource_label(i.resource, frappe.get_cached_value("DN Resource", i.resource, "display_name")),
+                       **(attendance.available_actions(i) if i.beneficiary == user else {})}
                       for i in items if visible(i)]}
 
 

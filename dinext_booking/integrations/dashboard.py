@@ -1,30 +1,44 @@
-"""Add authorized Booking destinations to the existing Dinext workspace."""
+"""Register Booking with the native Dinext navigation and access providers."""
 
-DESTINATIONS = {"Booking", "Booking Management", "Resource Utilization", "resource-booking", "booking-operations"}
+DESTINATIONS = {
+    "My Bookings", "Booking Configuration", "Resource Utilization", "resource-booking",
+    "booking-operations", "booking-plan-editor",
+}
 
 
 def provide():
     return {
         "priority": 25,
-        "sources": {"Dinext": {"items": [
-            {"section": "My Work", "element_type": "Workspace", "target": "Booking", "label": "Booking",
-             "description": "Find an available resource or open your bookings.", "icon": "calendar"},
-            {"section": "My Work", "element_type": "Workspace", "target": "Booking Management",
-             "label": "Booking Management", "description": "Review usage and operate resource reservations.",
-             "icon": "calendar"},
-        ]}},
+        "sources": {
+            "Dinext": {"items": [{
+                "section": "My Work", "element_type": "Workspace", "target": "My Bookings",
+                "label": "My Bookings", "description": "Find an available resource or open your bookings.",
+                "icon": "calendar",
+            }]},
+            "Settings": {"items": [{
+                "section": "Workspaces", "element_type": "Workspace", "target": "Booking Configuration",
+                "label": "Booking Configuration", "icon": "setting",
+            }]},
+        },
     }
 
 
 def target_access(target, operation):
     if target.name not in DESTINATIONS:
         return None
+    import frappe
+
     from dinext_booking.access import Access
     from dinext_booking.catalog import can_open
-    import frappe
+
+    scope = Access(frappe.session.user)
+    if target.name == "Booking Configuration":
+        return scope.is_config_admin or bool({"Edit Map", "Manage Resources"} & scope.operations)
     if not can_open():
         return False
-    if target.name in {"Booking Management", "Resource Utilization", "booking-operations"}:
-        ops = Access(frappe.session.user).operations
-        return ops is None or bool({"View Reports", "Manage Bookings", "Operate"}.intersection(ops))
-    return True
+    required = {
+        "Resource Utilization": {"View Reports"},
+        "booking-operations": {"View Reports", "Manage Bookings", "Operate"},
+        "booking-plan-editor": {"Edit Map"},
+    }.get(target.name)
+    return not required or scope.operations is None or bool(required & scope.operations)
