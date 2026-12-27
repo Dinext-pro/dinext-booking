@@ -157,7 +157,7 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         expect(win.cur_frm.doc.default_policy).to.be.a("string").and.not.be.empty;
     });
     // Open the dialog before editing the grid. Closing a row can refresh the page toolbar.
-    cy.contains(`${settingsPage} .custom-actions button`, /^Настроить локацию$/)
+    cy.contains(`${settingsPage} .custom-actions button`, /^\s*Настроить локацию\s*$/)
         .should("be.visible").click({scrollBehavior: false});
     cy.wait("@bookingLocationDefaults").then(({response}) => {
         expect(response?.statusCode).to.equal(200);
