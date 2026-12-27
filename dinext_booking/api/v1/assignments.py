@@ -43,7 +43,8 @@ def list_my():
             continue
         r = frappe.get_cached_doc("DN Resource", item.resource)
         if scope.can("View", r.booking_location, r):
-            result.append({"id": item.name, "label": resource_label(r.name, r.display_name), "location": r.booking_location,
+            result.append({"id": item.name, "resource": r.name, "group": item in teams,
+                           "label": resource_label(r.name, r.display_name), "location": r.booking_location,
                            "timezone": location_timezone(r.booking_location, ancestors=scope.ancestors(r.booking_location)),
                            "starts_at": iso(item.valid_from), "ends_at": iso(item.valid_until),
                            "releases": [{"id": release.name,"starts_at": iso(release.starts_at), "ends_at": iso(release.ends_at)}

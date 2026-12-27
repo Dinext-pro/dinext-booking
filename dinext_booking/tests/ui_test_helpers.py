@@ -55,7 +55,7 @@ def seed(browser=0):
             make_resource(site.name, category=desk.resource_type)
         mapped = []
     if building:
-        more, mapped = _view_fixtures(building, site, desk, extra, editor_roles[1:], portal, restricted, secret)
+        more, mapped = _view_fixtures(building, site, desk, extra, editor_roles[1:], portal, restricted, editor, secret)
     plan, background = _publish_fixture(site.name, mapped)
     start, end = make_calendar_slot()
     return {
@@ -92,7 +92,7 @@ def _publish_fixture(location, resources):
     return storage["id"], background
 
 
-def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, password):
+def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, editor, password):
     empty = make_location(parent=building.location)
     closed = make_location(parent=building.location)
     hidden = make_resource(closed.name, category=desk.resource_type)
@@ -108,7 +108,8 @@ def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, 
         insert("DN Booking Grant", subject_type="User", subject=doc.name, operation="View Reports",
                booking_location=site.name, resource=extra.name, effect="Deny", enabled=1)
     grant(analyst.name, site.name, "Book")
-    analyst.add_roles("Booking User")
+    with patch("frappe.core.doctype.user.user.ask_pass_update"):
+        analyst.add_roles("Booking User")
     building_policy = make_policy(buffer_before=12, buffer_after=15)
     booking_policy = make_policy(buffer_before=0)
     building.default_policy = building_policy.name
@@ -116,8 +117,10 @@ def _view_fixtures(building, site, desk, extra, desk_roles, portal, restricted, 
     desk.policy = booking_policy.name
     group = frappe.get_doc({
         "doctype": "User Group", "name": code("Group"),
-        "user_group_members": [{"user": user.name} for user in (restricted, portal)],
+        "user_group_members": [{"user": user.name} for user in (restricted, portal, editor)],
     }).insert(ignore_permissions=True)
+    change("DN Booking Location", site.name, privacy_mode="Allowed Groups", occupant_group=group.name)
+    frappe.db.set_value("User", portal.name, "user_image", "/assets/frappe/images/default-avatar.png")
     insert("DN Booking Grant", subject_type="User Group", subject=group.name, operation="View",
            booking_location=site.name, effect="Allow", enabled=1)
     feature = insert("DN Resource Feature", display_name=code("Sample volume"), value_type="Decimal",

@@ -1,4 +1,5 @@
 import math
+from urllib.parse import unquote, urlsplit
 from datetime import timedelta
 
 import frappe
@@ -11,6 +12,33 @@ from dinext_booking.core import actor, fail, from_input, iso, json_value
 from dinext_booking.policies import check_window, effective_many, location_timezone
 
 STATES_BY_REASON = {"BUSY": "busy", "HELD": "held", "OFFERED": "held", "ASSIGNED": "assigned", None: "free"}
+
+
+def _avatar_image(image):
+    """Keep local public profile pictures. Other images use initials without a network request."""
+    if not image or not image.startswith(("/files/", "/assets/")):
+        return None
+    path = unquote(urlsplit(image).path)
+    if ".." in path.split("/") or "\\" in path or path != unquote(image):
+        return None
+    return image
+
+
+def _add_avatars(eligible):
+    if not eligible:
+        return
+    accounts = {user for _, users in eligible for user in users}
+    if not accounts:
+        return
+    profiles = {p.name: p for p in frappe.get_all(
+        "User", filters={"name": ("in", accounts), "enabled": 1}, fields=["name", "full_name", "user_image"]
+    )}
+    for data, users in eligible:
+        avatars = [{"label": profiles[user].full_name, "image": _avatar_image(profiles[user].user_image)}
+                   for user in sorted(users) if user in profiles and profiles[user].full_name]
+        data["occupants"] = [avatar["label"] for avatar in avatars]
+        if avatars:
+            data["avatars"] = avatars
 
 
 @frappe.whitelist(methods=["GET"])
@@ -36,6 +64,7 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
     occupant_resources = scope.permitted_resources("View Occupants", resources)
     occupant_places = {r.booking_location for r in resources if r.name in occupant_resources}
     occupant_places = {place for place in occupant_places if scope.in_occupant_scope(place)}
+    eligible, occupant_scope = [], {}
     holiday_cache, window_reasons = {}, {}
     for r in resources:
         policy = policies[r.name]
@@ -66,10 +95,21 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
                                       and "Waitlist" in data["capabilities"] and policy["waitlist_enabled"]
                                       and start > occupancy.clock))
         if r.name in occupant_resources and r.booking_location in occupant_places:
-            data["occupants"] = [frappe.db.get_value("User", who, "full_name") for who in sorted({
-                p.beneficiary for p in position if p.status in ("Confirmed", "Checked In") and scope.same_occupant_scope(r, p.beneficiary)
-            })]
+            # A preparation/cleanup buffer alone must not reveal who owns the booking.
+            users = set()
+            for p in position:
+                if p.status not in ("Confirmed", "Checked In") or p.starts_at >= end or p.ends_at <= start:
+                    continue
+                key = (r.booking_location, p.beneficiary)
+                if key not in occupant_scope:
+                    occupant_scope[key] = scope.same_occupant_scope(r, p.beneficiary)
+                if occupant_scope[key]:
+                    users.add(p.beneficiary)
+            data["occupants"] = []
+            if users:
+                eligible.append((data, users))
         result["resources"].append(data)
+    _add_avatars(eligible)
     return result
 
 

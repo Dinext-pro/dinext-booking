@@ -29,7 +29,10 @@ def make_user(*roles, lang="en"):
         "roles": [{"role": role} for role in roles],
     })
     # Keep the site's normal creation throttle in place for all interactive requests.
-    with patch.dict(frappe.local.conf, throttle_user_limit=10_000):
+    # The synthetic user has no mailbox. Avoid locking the site-wide mail
+    # password reminder setting for the lifetime of a test transaction.
+    with (patch.dict(frappe.local.conf, throttle_user_limit=10_000),
+          patch("frappe.core.doctype.user.user.ask_pass_update")):
         return doc.insert(ignore_permissions=True)
 
 

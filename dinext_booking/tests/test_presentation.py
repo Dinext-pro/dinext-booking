@@ -4,6 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from dinext_booking.api.v1.availability import _avatar_image
 from dinext_booking.attendance import available_actions
 from dinext_booking.www.booking import desk_route
 
@@ -20,6 +21,12 @@ class TestBookingPresentation(TestCase):
             url = desk_route(f"/booking/{section}/Code & A", {})
             self.assertEqual(parse_qs(urlsplit(url).query), {section: ["Code & A"]})
         self.assertEqual(desk_route("/booking", {}), "/app/resource-booking")
+
+    def test_avatars_only_use_public_local_profile_images(self):
+        for image in (None, "", "/private/files/name.jpg", "https://example.invalid/external.png",
+                      "//external.test/file", "/files/%2e%2e/private/files/name.png", "/files/me.jpg?token=secret"):
+            self.assertIsNone(_avatar_image(image))
+        self.assertEqual(_avatar_image("/files/Иван%20И.jpg"), "/files/Иван%20И.jpg")
 
     def test_display_only_applicable_attendance_actions(self):
         start = datetime(2026, 1, 6, 12)

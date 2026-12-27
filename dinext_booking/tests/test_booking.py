@@ -78,6 +78,36 @@ class BookingTestCase(FrappeTestCase):
         grant(self.beta.name, self.dom.name, "Book", deny=True)
         self.assertFalse(Access(self.beta.name).can("Book", self.dom.name, self.desk))
 
+    def test_MAP_avatars_respect_both_users_privacy_and_the_booking_interval(self):
+        self.place(self.alpha.name, self.desk.name)
+        frappe.set_user("Administrator")
+        group = frappe.get_doc({
+            "doctype": "User Group", "name": "_Test Booking Group " + frappe.generate_hash(length=10),
+            "user_group_members": [{"user": user.name} for user in (self.alpha, self.beta)],
+        }).insert(ignore_permissions=True)
+        change("DN Booking Location", self.dom.name, privacy_mode="Allowed Groups", occupant_group=group.name)
+        frappe.clear_document_cache("DN Booking Location", self.dom.name)
+        frappe.db.set_value("User", self.alpha.name, "user_image", "/files/occupant.png")
+        start, end = self.slot
+
+        def projection(who, left=start, right=end):
+            frappe.set_user(who)
+            return availability.get(self.dom.name, iso(left), iso(right))["resources"][0]
+
+        self.assertNotIn("avatars", projection(self.beta.name))
+        self.assertNotIn("avatars", projection("Administrator"))
+        with patch("frappe.core.doctype.user.user.ask_pass_update"):
+            self.beta.add_roles("Booking Facility Manager")
+        grant(self.beta.name, self.dom.name, "View Occupants")
+        visible = projection(self.beta.name)
+        self.assertEqual(visible["avatars"], [{"label": self.alpha.full_name, "image": "/files/occupant.png"}])
+        self.assertNotIn(self.alpha.name, str(visible))
+        self.assertNotIn("avatars", projection(self.beta.name, end, end + timedelta(hours=1)))
+        frappe.set_user("Administrator")
+        group.set("user_group_members", [{"user": self.beta.name}])
+        group.save(ignore_permissions=True)
+        self.assertNotIn("avatars", projection(self.beta.name))
+
     def test_ACL_05_recipient_must_have_book(self):
         coordinator = make_user("Booking Coordinator")
         grant(coordinator.name, self.dom.name, "Book for Others", "View")

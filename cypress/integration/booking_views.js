@@ -261,7 +261,7 @@ it("ACL-08 shows Busy without exposing the organizer or private reservation fiel
         .its("body.message.resources").should(resources => {
             const occupied = resources.find(resource => resource.id === data.resource);
             expect(occupied.state).to.equal("busy");
-            for (const field of ["occupants", "organizer", "beneficiary", "purpose", "project", "email"]) {
+            for (const field of ["occupants", "avatars", "organizer", "beneficiary", "purpose", "project", "email"]) {
                 expect(occupied).not.to.have.property(field);
             }
             expect(JSON.stringify(resources)).not.to.include(data.analyst).and.not.to.include(purpose);
@@ -510,15 +510,35 @@ it("PERSONAL-02 keeps all personal sections within the mobile viewport", () => {
     const fits = () => cy.get(".dn-personal").should(([root]) => {
         expect(root.scrollWidth).to.be.at.most(root.clientWidth + 1);
     });
-    cy.get(".dn-sections button").should("have.length", 3);
+    cy.get(".dn-sections button").should("have.length", 2);
+    cy.get(".dn-personal button").each(button => {
+        const icon = button.find("svg.dn-icon use")[0];
+        expect(icon, button.text()).to.exist;
+        expect(icon.ownerDocument.querySelector(icon.getAttribute("href"))).to.exist;
+        expect(button.text().trim() || button.attr("aria-label")).to.be.a("string").and.not.be.empty;
+    });
     cy.get('[data-cy="more-filters"]').click();
     fits();
     view("List");
     fits();
-    for (const section of ["Assigned resources", "Equipment in my custody"]) {
-        cy.contains(".dn-sections button", section).click();
-        cy.contains(".dn-records h2", section).should("be.visible");
-        cy.get(".dn-records .dn-empty").should("be.visible");
-        fits();
-    }
+    cy.contains(".dn-sections button", "Equipment in my custody").click();
+    cy.contains(".dn-records h2", "Equipment in my custody").should("be.visible");
+    cy.get(".dn-records .dn-empty").should("be.visible");
+    fits();
+});
+
+it("PERSONAL-03 displays the beneficiary on the plan only to an eligible viewer", () => {
+    cy.login(data.portal, data.password);
+    page();
+    reserve(data.report_denied_resource, 6);
+    chooseSlot(6);
+    cy.get(SHAPES).eq(1).should("have.attr", "aria-label", data.report_denied_label + " · My booking");
+    cy.get(".dn-map .dn-avatars").should("not.exist");
+    cy.login(data.editor, data.password);
+    page();
+    chooseSlot(6);
+    cy.get(".dn-map .dn-avatars img").should("be.visible").and("have.attr", "src", "/assets/frappe/images/default-avatar.png");
+    cy.get(".dn-map .dn-avatars").closest(".dn-shape").should("have.attr", "aria-label").and("include", data.report_denied_label);
+    chooseSlot(10);
+    cy.get(".dn-map .dn-avatars").should("not.exist");
 });

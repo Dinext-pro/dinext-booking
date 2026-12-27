@@ -60,7 +60,10 @@ it("AT-14 lets a colleague reserve an assigned resource during its owner's relea
 
         cy.login(data.portal, data.password);
         cy.visit("/booking/assignments");
-        cy.contains(".dn-record", data.label).within(() => {
+        cy.get(".dn-sections button").should("have.length", 2);
+        cy.get('[data-cy="assigned-only"]').should("be.checked");
+        resourceCard().should("contain", "My assignments").click();
+        cy.contains(".dn-assignment", "Assigned to me").within(() => {
             cy.contains("label", /^Start$/).find("input").type(data.slot.starts_at.slice(0, 16));
             cy.contains("label", /^End$/).find("input").type(data.slot.ends_at.slice(0, 16));
             cy.contains("button", /^Open for booking$/).click();
@@ -77,7 +80,7 @@ it("AT-14 lets a colleague reserve an assigned resource during its owner's relea
         cy.get('[data-cy="booking-add"]').click();
         cy.get('[data-cy="booking-confirm"]').click();
         cy.contains('[role="status"]', "The booking is confirmed.").should("be.visible");
-        cy.contains(".dn-record li", data.label).should("contain", "Confirmed");
+        cy.contains(".dn-record li", data.label).closest(".dn-record").should("contain", "Confirmed");
     });
 });
 
@@ -117,7 +120,7 @@ it("AT-15 presents a time-limited waiting-list offer after an unattended reserva
 
         cy.login(data.portal, data.password);
         cy.visit("/booking/reservation/" + encodeURIComponent(data.booking));
-        cy.contains(".dn-record li", data.label).should("contain", "No Show");
+        cy.contains(".dn-record li", data.label).closest(".dn-record").should("contain", "No Show");
     });
 });
 
@@ -137,7 +140,7 @@ it("AT-16 shows overdue custody and refuses the next issue of the same equipment
 
         cy.login(data.restricted, data.password);
         cy.visit("/booking/reservation/" + encodeURIComponent(data.next_booking));
-        cy.contains(".dn-record li", data.label).should("contain", "Confirmed");
+        cy.contains(".dn-record li", data.label).closest(".dn-record").should("contain", "Confirmed");
     });
 });
 

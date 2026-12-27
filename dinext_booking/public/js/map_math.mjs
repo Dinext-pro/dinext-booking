@@ -8,3 +8,11 @@ export function gridPositions(count, columns, width, height) {
 export function selectedResource(shapes, resource) {
     return shapes.find(shape=>shape.resource===resource);
 }
+
+// Keep short numbers legible when there is only room for initials on the plan.
+export function mapLabel(label, width) {
+    if (width >= 76) return label;
+    return label.trim().split(/\s+/u).map(word =>
+        /\d/u.test(word) || word.length <= 3 ? word : word[0].toUpperCase()
+    ).join(" ");
+}

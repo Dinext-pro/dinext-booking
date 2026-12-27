@@ -16,7 +16,7 @@ CUSTODY = ("Issued", "Overdue")
 BUFFER_STATES = ("Released", "Returned", "Completed")
 TIMED_STATES = tuple(status for status in ACTIVE_STATES + BUFFER_STATES if status not in CUSTODY)
 POSITION_FIELDS = ("name", "resource", "booking", "version", "beneficiary", "status", "hold_until",
-                   "busy_from", "busy_until")
+                   "busy_from", "busy_until", "starts_at", "ends_at")
 ASSET_UNAVAILABLE = {"In Maintenance", "Out of Order", "Sold", "Scrapped"}
 
 

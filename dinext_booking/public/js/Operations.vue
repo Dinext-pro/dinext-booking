@@ -17,8 +17,8 @@
       <option value="">{{ __("All types") }}</option>
       <option v-for="entry in types" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
     </select></label>
-    <button type="button" class="dn-primary" :disabled="!location" @click="refresh">{{ __("Show report") }}</button>
-    <button type="button" v-if="rows.length" @click="exportReport">{{ __("Download CSV") }}</button>
+    <button type="button" class="dn-primary" :disabled="!location" @click="refresh"><BookingIcon name="chart" />{{ __("Show report") }}</button>
+    <button type="button" v-if="rows.length" @click="exportReport"><BookingIcon name="download" />{{ __("Download CSV") }}</button>
   </div>
   <div v-if="!rows.length" class="dn-empty">{{ __("No records for the selected period.") }}</div>
   <div v-else-if="kind==='usage'" class="dn-operating">
@@ -42,12 +42,12 @@
     <tbody><tr v-for="row in rows" :key="row.item"><th>{{ row.label }}</th><td>{{ formatTime(row.starts_at,zone) }}</td>
       <td>{{ formatTime(row.ends_at,zone) }}</td><td>{{ __(row.status) }}</td><td>{{ row.beneficiary }}</td>
       <td v-if="kind==='equipment'">
-        <button v-if="row.status==='Confirmed'" type="button" @click="equipment('issue',row.item)">{{ __("Issue") }}</button>
+        <button v-if="row.status==='Confirmed'" type="button" @click="equipment('issue',row.item)"><BookingIcon name="arrow-right" />{{ __("Issue") }}</button>
         <template v-if="['Issued','Overdue'].includes(row.status)">
-          <button type="button" @click="equipment('return_items',row.item)">{{ __("Return") }}</button>
-          <button type="button" @click="transfer(row.item,true)">{{ __("Transfer") }}</button>
-          <button type="button" @click="transfer(row.item,false)">{{ __("Move") }}</button>
-          <button type="button" @click="equipment('return_items',row.item,'Damage')">{{ __("Return damaged") }}</button>
+          <button type="button" @click="equipment('return_items',row.item)"><BookingIcon name="reply" />{{ __("Return") }}</button>
+          <button type="button" @click="transfer(row.item,true)"><BookingIcon name="people" />{{ __("Transfer") }}</button>
+          <button type="button" @click="transfer(row.item,false)"><BookingIcon name="move" />{{ __("Move") }}</button>
+          <button type="button" @click="equipment('return_items',row.item,'Damage')"><BookingIcon name="alert-triangle" />{{ __("Return damaged") }}</button>
         </template>
       </td></tr></tbody></table>
   </div>
@@ -55,6 +55,7 @@
 </template>
 
 <script setup lang="ts">
+import BookingIcon from "./BookingIcon.vue";
 import {computed,onMounted,ref,watch} from "vue";
 import {__,call,datetimeParts,formatTime,post,requestId} from "./client";
 

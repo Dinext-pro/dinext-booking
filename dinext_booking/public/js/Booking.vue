@@ -4,15 +4,16 @@
     <h1 v-if="!page">{{ __("My Bookings") }}</h1>
     <nav class="dn-sections" :aria-label="__('Booking views')">
       <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="view === tab.id"
-        :class="{active:view === tab.id}" @click="chooseView(tab.id)">{{ tab.label }}</button>
+        :class="{active:view === tab.id}" :aria-label="tab.label" @click="chooseView(tab.id)"><BookingIcon :name="tab.icon" /><span>{{ tab.label }}</span><span class="dn-short" aria-hidden="true">{{ tab.short }}</span></button>
     </nav>
     <span v-if="originLabel" class="dn-origin">{{ originLabel }}</span>
   </div>
   <p v-if="error" class="dn-notice dn-error" role="alert">{{ error }}</p>
+  <p v-if="assignmentError" class="dn-notice dn-error" role="alert">{{ assignmentError }}</p>
   <div v-if="bundleConflict?.alternatives?.length" class="dn-pills">
     <span>{{ __("Replace the unavailable resource") }}</span>
     <button v-for="choice in bundleConflict.alternatives" :key="choice.id" type="button"
-      @click="replaceUnavailable(choice)">{{ choice.label }}</button>
+      @click="replaceUnavailable(choice)"><BookingIcon name="reload" />{{ choice.label }}</button>
   </div>
   <p v-if="notice" class="dn-notice" role="status">{{ notice }}</p>
 
@@ -28,23 +29,19 @@
       <label>{{ __("End") }}<input type="datetime-local" :step="60" v-model="end" data-cy="booking-end"></label>
       <label>{{ __("Resource Type") }}<select v-model="category"><option value="">{{ __("All types") }}</option>
         <option v-for="c in types" :key="c.id" :value="c.id">{{ c.label }}</option></select></label>
-      <button type="submit" class="dn-primary btn btn-primary" :disabled="!location || !start || !end || busy">{{ __("Find resources") }}</button>
+      <button type="submit" class="dn-primary btn btn-primary" :disabled="!location || !start || !end || busy"><BookingIcon name="search" />{{ __("Find resources") }}</button>
     </form>
     <div class="dn-booking-grid">
       <div class="dn-map-pane">
         <div v-if="location && resources.length" class="dn-results-bar">
           <nav class="dn-pills dn-switch" :aria-label="__('Resource display')">
             <button type="button" v-for="choice in displays" :key="choice.id"
-              :aria-pressed="display===choice.id" :class="{active:display===choice.id}" @click="display=choice.id">
-              {{ choice.label }}
-            </button>
+              :aria-pressed="display===choice.id" :class="{active:display===choice.id}" @click="display=choice.id"><BookingIcon :name="choice.icon" />{{ choice.label }}</button>
           </nav>
           <div class="dn-pills dn-refine">
             <label class="dn-check"><input type="checkbox" v-model="availableOnly">{{ __("Free only") }}</label>
             <label class="dn-check"><input type="checkbox" v-model="favoritesOnly">{{ __("Favorites") }}</label>
-            <button type="button" :aria-expanded="filtersOpen" data-cy="more-filters" @click="filtersOpen=!filtersOpen">
-              {{ __("Filters") }}<span v-if="filterCount"> ({{ filterCount }})</span>
-            </button>
+            <button type="button" :aria-expanded="filtersOpen" data-cy="more-filters" @click="filtersOpen=!filtersOpen" :aria-label="__('Filters')" :title="__('Filters')"><BookingIcon name="filter" /><span v-if="filterCount">{{ filterCount }}</span></button>
           </div>
         </div>
         <div class="dn-secondary" v-if="filtersOpen && resources.length">
@@ -59,7 +56,10 @@
             </select>
             <input v-else v-model="featureValues[field.id]" :type="['Integer','Decimal'].includes(field.type) ? 'number' : 'text'">
           </label>
-          <button type="button" @click="resetFilters">{{ __("Reset filters") }}</button>
+          <label v-if="assignedOnly || assignments.length" class="dn-check">
+            <input type="checkbox" data-cy="assigned-only" v-model="assignedOnly">{{ __("Assigned resources") }}
+          </label>
+          <button type="button" @click="resetFilters"><BookingIcon name="reload" />{{ __("Reset filters") }}</button>
         </div>
 
         <div v-if="!location && !loading" class="dn-empty">{{ locations.length ? __("Choose a location to see its resources.") : __("You have no accessible locations.") }}</div>
@@ -68,73 +68,110 @@
         <div v-else-if="!resources.length" class="dn-empty">{{ __("No resources are available in this location.") }}</div>
         <div v-else-if="!filtered.length" class="dn-empty">
           {{ __("No resources match these filters.") }}
-          <button type="button" @click="resetFilters">{{ __("Reset filters") }}</button>
+          <button type="button" @click="resetFilters"><BookingIcon name="reload" />{{ __("Reset filters") }}</button>
         </div>
         <template v-else>
-        <div v-if="display==='map' && plan" class="dn-map-tools">
-          <button type="button" :aria-label="__('Zoom out')" @click="zoomBy(0.8)">−</button>
-          <button type="button" :aria-label="__('Reset zoom')" @click="resetViewport">{{ Math.round(zoom*100) }}%</button>
-          <button type="button" :aria-label="__('Zoom in')" @click="zoomBy(1.25)">+</button>
-        </div>
-        <svg :style="{aspectRatio:plan.width+'/'+plan.height}" v-if="display==='map' && plan" class="dn-map" :viewBox="viewBox" :aria-label="__('Floor plan')"
-          @wheel.prevent="zoomBy($event.deltaY < 0 ? 1.08 : 0.92)" @pointerdown="panStart" @pointermove="panMove"
-          @pointerup="panEnd" @pointercancel="panEnd">
-          <image :href="plan.background" :width="plan.width" :height="plan.height" x="0" y="0" />
-          <g v-for="s in visibleShapes" :key="s.object_key" :class="['dn-shape', s.resource ? ('dn-' + state(s.resource)) : 'dn-area',
-            { selected: selected?.id === s.resource }]" :tabindex="s.resource ? 0 : -1"
-            :aria-label="s.resource ? resourceLabel(s.resource) : s.label" :role="s.resource ? 'button' : 'presentation'"
-            @click.stop="s.resource && selectResource(s.resource)" @keydown.enter.prevent="s.resource && selectResource(s.resource)"
-            @keydown.space.prevent="s.resource && selectResource(s.resource)">
-            <rect v-if="s.shape==='rectangle'" :x="s.x-s.width/2" :y="s.y-s.height/2" :width="s.width" :height="s.height"
-              :transform="'rotate('+s.rotation+' '+s.x+' '+s.y+')'" rx="3"/>
-            <polygon v-else-if="s.shape==='polygon'" :points="s.points.map((p)=>p.join(',')).join(' ')"/>
-            <circle v-else-if="s.shape==='marker'" :cx="s.x" :cy="s.y" r="12"/>
-            <text v-if="s.label || s.shape==='text'" :x="s.x" :y="s.y+4" text-anchor="middle">{{ s.label }}</text>
-            <title v-if="s.resource">{{ resourceLabel(s.resource) }}</title>
-          </g>
-        </svg>
-        <div v-if="display==='map' && !plan" class="dn-empty">{{ __("No floor plan has been published.") }}</div>
-        <ul v-if="display!=='map' || !plan || unplaced.length" class="dn-resource-list">
-          <li v-for="r in (display==='map' && plan ? unplaced : filtered)" :key="r.id">
-            <button type="button" :class="{selected:selected?.id===r.id}" @click="selectResource(r.id)" :data-cy="'resource-'+r.code">
-              <strong>{{ r.label }}</strong><span class="dn-state" :class="'dn-'+r.state">{{ stateLabel(r.state) }}</span>
-              <time v-if="display==='schedule'">{{ formatPeriod(displayStart, displayEnd, zone) }}</time>
-            </button>
-          </li>
-        </ul>
-        <div class="dn-legend" v-if="display==='map' && plan">
-          <span v-for="code in visibleStates" :key="code" class="dn-state" :class="'dn-'+code">{{ stateLabel(code) }}</span>
-        </div>
+          <div v-if="display==='map' && plan" class="dn-map-tools">
+            <button type="button" :aria-label="__('Zoom out')" @click="zoomBy(0.8)" :title="__('Zoom out')"><BookingIcon name="dash" /></button>
+            <button type="button" :aria-label="__('Reset zoom')" @click="resetViewport" :title="__('Reset zoom')"><BookingIcon name="expand" />{{ Math.round(zoom*100) }}%</button>
+            <button type="button" :aria-label="__('Zoom in')" @click="zoomBy(1.25)" :title="__('Zoom in')"><BookingIcon name="add" /></button>
+          </div>
+          <svg :style="{aspectRatio:plan.width+'/'+plan.height}" v-if="display==='map' && plan" class="dn-map" ref="mapElement" :class="{zoomed:zoom>1}" :viewBox="viewBox" :aria-label="__('Floor plan')"
+            @wheel.prevent="zoomBy($event.deltaY < 0 ? 1.08 : 0.92)" @pointerdown="panStart" @pointermove="panMove"
+            @pointerup="panEnd" @pointercancel="panEnd">
+            <image :href="plan.background" :width="plan.width" :height="plan.height" x="0" y="0" />
+            <g v-for="s in visibleShapes" :key="s.object_key" :class="['dn-shape', s.resource ? ('dn-' + state(s.resource)) : 'dn-area',
+              { selected: selected?.id === s.resource }]" :tabindex="s.resource ? 0 : -1"
+              :aria-label="s.resource ? resourceLabel(s.resource) : s.label" :role="s.resource ? 'button' : 'presentation'"
+              @click.stop="s.resource && selectResource(s.resource)" @keydown.enter.prevent="s.resource && selectResource(s.resource)"
+              @keydown.space.prevent="s.resource && selectResource(s.resource)">
+              <rect v-if="s.shape==='rectangle'" :x="s.x-s.width/2" :y="s.y-s.height/2" :width="s.width" :height="s.height"
+                :transform="'rotate('+s.rotation+' '+s.x+' '+s.y+')'" rx="3"/>
+              <polygon v-else-if="s.shape==='polygon'" :points="s.points.map((p)=>p.join(',')).join(' ')"/>
+              <circle v-else-if="s.shape==='marker'" :cx="s.x" :cy="s.y" r="12"/>
+              <foreignObject v-if="s.label && s.shape==='rectangle' && !s.rotation"
+                :x="s.x-s.width/2" :y="s.y-s.height/2" :width="s.width" :height="s.height"
+                class="dn-shape-label" aria-hidden="true">
+                <div :style="{fontSize:Math.min(12/mapScale,s.height/2.25)+'px'}">
+                  <span>{{ mapLabel(s.label, s.width * mapScale) }}</span>
+                </div>
+              </foreignObject>
+              <text v-else-if="s.label || s.shape==='text'" :x="s.x" :y="s.y+4" text-anchor="middle">{{ s.label }}</text>
+              <g v-if="assignedIds.has(s.resource)" class="dn-pin" aria-hidden="true"
+                :transform="markerTransform(s, true)">
+                <circle r="9" />
+                <use href="#es-solid-pin" x="-7" y="-7" width="14" height="14" />
+              </g>
+              <g v-if="byId.get(s.resource)?.avatars?.length" class="dn-avatars" aria-hidden="true"
+                :transform="markerTransform(s, false)">
+                <foreignObject x="-14" y="-14" width="48" height="28">
+                  <BookingAvatar :people="byId.get(s.resource).avatars" />
+                </foreignObject>
+              </g>
+              <title v-if="s.resource">{{ resourceLabel(s.resource) }}</title>
+            </g>
+          </svg>
+          <div v-if="display==='map' && !plan" class="dn-empty">{{ __("No floor plan has been published.") }}</div>
+          <ul v-if="display!=='map' || !plan || unplaced.length" class="dn-resource-list">
+            <li v-for="r in (display==='map' && plan ? unplaced : filtered)" :key="r.id">
+              <button type="button" :class="{selected:selected?.id===r.id}" @click="selectResource(r.id)" :data-cy="'resource-'+r.code">
+                <strong><BookingIcon :name="assignedIds.has(r.id) ? 'pin' : 'location'" />{{ r.label }}</strong>
+                <span v-if="assignedIds.has(r.id)" class="dn-assigned-badge">{{ __("My assignments") }}</span><span class="dn-state" :class="'dn-'+r.state">{{ stateLabel(r.state) }}</span>
+                <time v-if="display==='schedule'">{{ formatPeriod(displayStart, displayEnd, zone) }}</time>
+              </button>
+            </li>
+          </ul>
+          <div class="dn-legend" v-if="display==='map' && plan">
+            <span v-if="filtered.some(r=>assignedIds.has(r.id))" class="dn-assigned-badge">
+              <BookingIcon name="pin" />{{ __("My assignments") }}
+            </span>
+            <span v-for="code in visibleStates" :key="code" class="dn-state" :class="'dn-'+code">{{ stateLabel(code) }}</span>
+          </div>
         </template>
       </div>
       <aside class="dn-details" ref="details">
         <div v-if="selected" class="dn-row">
           <h2>{{ selected.label }}</h2>
-          <button type="button" class="dn-close" :aria-label="__('Close')" @click="closeDetails">×</button>
+          <button type="button" class="dn-close" :aria-label="__('Close')" @click="closeDetails" :title="__('Close')"><BookingIcon name="close" /></button>
         </div>
         <template v-if="selected">
           <span class="dn-state" :class="'dn-'+selected.state">{{ stateLabel(selected.state) }}</span>
           <p v-if="selected.description">{{ selected.description }}</p>
           <p v-if="selected.pickup_location">{{ __("Pickup location") }} · {{ selected.pickup_location }}</p>
           <p v-if="selected.capacity">{{ __("Capacity") }} · {{ selected.capacity }}</p>
-          <p v-if="selected.occupants?.length">{{ selected.occupants.join(", ") }}</p>
+          <div v-for="(person, index) in selected.avatars" :key="index" class="dn-person">
+            <BookingAvatar :people="[person]" />{{ person.label }}
+          </div>
           <dl v-if="selected.features?.length" class="dn-features">
             <template v-for="f in selected.features" :key="f.id"><dt>{{ f.label }}</dt><dd>{{ featureText(f) }}</dd></template>
           </dl>
           <button type="button" v-if="selected.state === 'free' && selected.can_book && !inBundle" :disabled="busy || loading" class="dn-primary btn btn-primary" data-cy="booking-add"
-            @click="add(selected)">{{ __("Add to booking") }}</button>
-          <button type="button" v-if="selected.can_waitlist" @click="joinQueue">
-            {{ __("Join waiting list") }}</button>
-          <button type="button" v-if="selected.state !== 'free'" @click="suggest">{{ __("Find an alternative") }}</button>
+            @click="add(selected)"><BookingIcon name="add" />{{ __("Add to booking") }}</button>
+          <button type="button" v-if="selected.can_waitlist" @click="joinQueue"><BookingIcon name="time" />{{ __("Join waiting list") }}</button>
+          <button type="button" v-if="selected.state !== 'free'" @click="suggest"><BookingIcon name="search" />{{ __("Find an alternative") }}</button>
           <div class="dn-pills dn-tools">
-          <button type="button" @click="favorite">{{ favoriteIds.includes(selected.id) ? __("Remove favorite") : __("Add to favorites") }}</button>
-          <button type="button" @click="showPolicy">{{ __("Effective policy") }}</button>
-          <button type="button" @click="incidentOpen = !incidentOpen">{{ __("Report a problem") }}</button>
+            <button type="button" @click="favorite" :aria-label="favoriteIds.includes(selected.id) ? __('Remove favorite') : __('Add to favorites')" :title="favoriteIds.includes(selected.id) ? __('Remove favorite') : __('Add to favorites')"><BookingIcon name="star" :solid="favoriteIds.includes(selected.id)" />{{ favoriteIds.includes(selected.id) ? __("Remove favorite") : __("Add to favorites") }}</button>
+            <button type="button" @click="showPolicy"><BookingIcon name="article" />{{ __("Effective policy") }}</button>
+            <button type="button" @click="incidentOpen = !incidentOpen"><BookingIcon name="alert-triangle" />{{ __("Report a problem") }}</button>
           </div>
           <form v-if="incidentOpen" @submit.prevent="reportIncident">
             <label>{{ __("Problem description") }}<textarea v-model="incidentText" required></textarea></label>
-            <button type="submit">{{ __("Send report") }}</button>
+            <button type="submit"><BookingIcon name="share" />{{ __("Send report") }}</button>
           </form>
+          <details v-for="item in selectedAssignments" :key="item.id" class="dn-assignment" :open="assignedOnly">
+            <summary><BookingIcon name="pin" />{{ item.group ? __("Assigned to my group") : __("Assigned to me") }}</summary>
+            <p>{{ item.ends_at ? formatPeriod(item.starts_at,item.ends_at,item.timezone) :
+              formatTime(item.starts_at,item.timezone)+" · "+__("Without end date") }}</p>
+            <form @submit.prevent="releaseAssignment(item)">
+              <label>{{ __("Start") }}<input type="datetime-local" v-model="item.releaseStart" required></label>
+              <label>{{ __("End") }}<input type="datetime-local" v-model="item.releaseEnd" required></label>
+              <button type="submit" :disabled="busy"><BookingIcon name="unlock" />{{ __("Open for booking") }}</button>
+            </form>
+            <div v-for="part in item.releases" :key="part.id">
+              <p>{{ formatPeriod(part.starts_at,part.ends_at,item.timezone) }}</p>
+              <button type="button" :disabled="busy" @click="revokeAssignment(part.id)"><BookingIcon name="lock" />{{ __("Withdraw release") }}</button>
+            </div>
+          </details>
           <dl v-if="policy" class="dn-policy"><template v-for="(value,key) in policy.values" :key="key">
             <dt>{{ policyLabel(String(key)) }}</dt>
             <dd>
@@ -150,10 +187,10 @@
         <form v-if="bundle.length" class="dn-bundle" @submit.prevent="submit">
           <div class="dn-row">
             <h3>{{ editing ? __("Move booking") : __("Booking request") }}</h3>
-            <button type="button" class="dn-close" :aria-label="__('Discard selection')" @click="discard">×</button>
+            <button type="button" class="dn-close" :aria-label="__('Discard selection')" @click="discard" :title="__('Discard selection')"><BookingIcon name="close" /></button>
           </div>
           <div v-for="(line,i) in bundle" :key="line.key" class="dn-line">
-            <strong>{{ line.label }}</strong><button type="button" @click="removeResource(i)" :aria-label="__('Remove resource')">×</button>
+            <strong>{{ line.label }}</strong><button type="button" @click="removeResource(i)" :aria-label="__('Remove resource')" :title="__('Remove resource')"><BookingIcon name="close" /></button>
             <label v-if="coordinator">{{ __("Recipient") }}<input type="email" v-model="line.beneficiary" list="dn-team"></label>
             <label v-if="line.choices.includes('Relocation')">{{ __("Destination") }}
               <select v-model="line.destination"><option value="">{{ __("Use pickup location") }}</option>
@@ -162,7 +199,7 @@
             </label>
           </div>
           <datalist id="dn-team"><option v-for="member in team" :key="member.id" :value="member.id">{{ member.label }}</option></datalist>
-          <button v-if="team.length && coordinator" type="button" @click="suggestTeam">{{ __("Find nearby places for the team") }}</button>
+          <button v-if="team.length && coordinator" type="button" @click="suggestTeam"><BookingIcon name="people" />{{ __("Find nearby places for the team") }}</button>
           <label>{{ __("Purpose") }}<input v-model.trim="purpose" maxlength="140"></label>
           <label v-if="bundle.some(line=>line.choices.includes('Capacity'))">{{ __("Participants") }}<input type="number" v-model.number="participantCount" min="0"></label>
           <label class="dn-check" v-if="calendarEnabled && bundle.some(b=>b.choices.includes('Calendar')) && !eventId && !editing">
@@ -175,7 +212,7 @@
           <template v-if="repeat">
             <label>{{ __("Occurrences") }}<input type="number" min="2" max="250" v-model.number="repeatCount"></label>
             <label class="dn-check"><input type="checkbox" v-model="skipHolidays">{{ __("Skip holidays") }}</label>
-            <button type="button" @click="seriesPreview">{{ __("Preview series") }}</button>
+            <button type="button" @click="seriesPreview"><BookingIcon name="preview" />{{ __("Preview series") }}</button>
             <ol v-if="occurrences.length">
               <li v-for="row in occurrences" :key="row.starts_at">
                 {{ formatTime(row.starts_at,zone) }} <template v-if="row.conflict">· {{ row.conflict.message }}</template>
@@ -190,7 +227,7 @@
               <option value="all">{{ __("All future occurrences") }}</option>
             </select>
           </label>
-          <button class="dn-primary btn btn-primary" :disabled="busy || loading || !location || !start || !end" data-cy="booking-confirm" type="submit">{{ editing ? __("Submit move") : __("Confirm booking") }}</button>
+          <button class="dn-primary btn btn-primary" :disabled="busy || loading || !location || !start || !end" data-cy="booking-confirm" type="submit"><BookingIcon name="check" />{{ editing ? __("Submit move") : __("Confirm booking") }}</button>
         </form>
 
         <div v-if="!selected && !bundle.length" class="dn-personal-records">
@@ -200,22 +237,20 @@
               <section class="dn-records" ref="myRecords">
                 <div class="dn-row">
                   <h2>{{ __("My bookings") }}</h2>
-                  <button type="button" v-if="focusedBooking" @click="showAllBookings">{{ __("Show all") }}</button>
+                  <button type="button" v-if="focusedBooking" @click="showAllBookings"><BookingIcon name="bullet-list" />{{ __("Show all") }}</button>
                 </div>
                 <p v-if="!bookings.length" class="dn-empty">{{ __("You have no bookings to show.") }}</p>
                 <article v-for="b in orderedBookings" :key="b.booking" class="dn-record" :data-booking="b.booking">
-                  <header><strong>{{ b.purpose || b.items[0]?.label || __("Booking") }}</strong><span>{{ __(b.status) }}</span></header>
-                  <p>{{ formatPeriod(b.starts_at, b.ends_at, b.timezone || zone) }}</p>
-                  <ul><li v-for="i in b.items" :key="i.id">{{ i.label }} · {{ __(i.status) }}
+                  <header><strong>{{ formatPeriod(b.starts_at, b.ends_at, b.timezone || zone) }}</strong><span>{{ __(b.status) }}</span></header>
+                  <p v-if="b.purpose">{{ b.purpose }}</p>
+                  <ul><li v-for="i in b.items" :key="i.id">{{ i.label }}<template v-if="i.status!==b.status"> · {{ __(i.status) }}</template>
                     <template v-if="i.mine">
-                      <button type="button" v-if="i.can_check_in" @click="checkIn(i.id)">{{ __("Check in") }}</button>
-                      <button type="button" v-if="i.can_check_out" @click="checkOut(i.id)">{{ __("Release now") }}</button>
+                      <button type="button" v-if="i.can_check_in" @click="checkIn(i.id)"><BookingIcon name="success" />{{ __("Check in") }}</button>
+                      <button type="button" v-if="i.can_check_out" @click="checkOut(i.id)"><BookingIcon name="log-out" />{{ __("Release now") }}</button>
                     </template>
                   </li></ul>
                   <template v-if="b.project && path.startsWith('/app')">
-                    <button type="button" :aria-expanded="materials?.booking===b.booking" @click="toggleMaterials(b.booking)">
-                      {{ __("Meeting notes and documents") }}
-                    </button>
+                    <button type="button" :aria-expanded="materials?.booking===b.booking" @click="toggleMaterials(b.booking)"><BookingIcon name="notes" />{{ __("Meeting notes and documents") }}</button>
                     <div v-if="materials?.booking===b.booking">
                       <ul v-if="materials.meeting_notes.length || materials.documents.length">
                         <li v-for="note in materials.meeting_notes" :key="note">
@@ -226,39 +261,34 @@
                         </li>
                       </ul>
                       <p v-else>{{ __("No linked meeting notes or documents.") }}</p>
-                      <button type="button" v-if="materials.can_link_meeting" @click="linkMeeting(b.booking)">
-                        {{ __("Link meeting notes") }}
-                      </button>
+                      <button type="button" v-if="materials.can_link_meeting" @click="linkMeeting(b.booking)"><BookingIcon name="link" />{{ __("Link meeting notes") }}</button>
                     </div>
                   </template>
                   <div v-if="b.own && ['Confirmed','Pending Approval','In Use','Partially Completed'].includes(b.status)" class="dn-pills">
-                    <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)">{{ __("Move booking") }}</button>
-                    <button type="button" v-if="b.can_extend" @click="openExtension(b)">{{ __("Extend booking") }}</button>
-                    <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking,b.pending_extension)">
-                      {{ b.pending_extension ? __("Withdraw pending extension") : __("Withdraw pending move") }}
-                    </button>
-                    <button type="button" @click="cancel(b.booking,0)">{{ __("Cancel booking") }}</button>
-                    <button type="button" v-if="b.event" @click="cancel(b.booking,1)">{{ __("Release resources and keep meeting") }}</button>
-                    <button type="button" v-if="b.series" @click="cancelSeries(b.booking)">{{ __("Cancel this and future occurrences") }}</button>
+                    <button type="button" v-if="b.status==='Confirmed' && !b.has_move" @click="edit(b)"><BookingIcon name="move" />{{ __("Move booking") }}</button>
+                    <button type="button" v-if="b.can_extend" @click="openExtension(b)"><BookingIcon name="time" />{{ __("Extend booking") }}</button>
+                    <button type="button" v-if="b.has_move" @click="withdrawMove(b.booking,b.pending_extension)"><BookingIcon name="reply" />{{ b.pending_extension ? __("Withdraw pending extension") : __("Withdraw pending move") }}</button>
+                    <button type="button" @click="cancel(b.booking,0)"><BookingIcon name="close-circle" />{{ __("Cancel booking") }}</button>
+                    <button type="button" v-if="b.event" @click="cancel(b.booking,1)"><BookingIcon name="unlock" />{{ __("Release resources and keep meeting") }}</button>
+                    <button type="button" v-if="b.series" @click="cancelSeries(b.booking)"><BookingIcon name="close-circle" />{{ __("Cancel this and future occurrences") }}</button>
                   </div>
                   <form v-if="extending===b.booking" class="dn-pills" @submit.prevent="extend(b.booking)">
                     <label>{{ __("New end time") }}<input type="datetime-local" v-model="extendTo" required></label>
-                    <button type="submit" :disabled="busy">{{ __("Extend booking") }}</button>
-                    <button type="button" @click="extending=''">{{ __("Cancel") }}</button>
+                    <button type="submit" :disabled="busy"><BookingIcon name="time" />{{ __("Extend booking") }}</button>
+                    <button type="button" @click="extending=''"><BookingIcon name="close" />{{ __("Cancel") }}</button>
                   </form>
                 </article>
               </section>
 
               <section v-if="!focusedBooking" class="dn-records" ref="waiting">
-
                 <h2>{{ __("Waiting list") }}</h2>
                 <p v-if="!queue.length" class="dn-empty">{{ __("You have no waiting list entries.") }}</p>
                 <article v-for="entry in queue" :key="entry.id" class="dn-record">
                   <header><strong>{{ entry.label }}</strong><span>{{ __(entry.status) }}</span></header>
                   <p>{{ formatPeriod(entry.starts_at,entry.ends_at,entry.timezone) }}</p>
                   <p v-if="entry.offer_until && entry.status==='Offered'">{{ __("Offer expires") }} · {{ formatTime(entry.offer_until, entry.timezone) }}</p>
-                  <button type="button" v-if="entry.status==='Offered'" @click="respond(entry.id,1)">{{ __("Accept offer") }}</button>
-                  <button type="button" v-if="['Offered','Waiting'].includes(entry.status)" @click="respond(entry.id,0)">{{ __("Leave waiting list") }}</button>
+                  <button type="button" v-if="entry.status==='Offered'" @click="respond(entry.id,1)"><BookingIcon name="check" />{{ __("Accept offer") }}</button>
+                  <button type="button" v-if="['Offered','Waiting'].includes(entry.status)" @click="respond(entry.id,0)"><BookingIcon name="log-out" />{{ __("Leave waiting list") }}</button>
                 </article>
               </section>
           </template>
@@ -275,29 +305,12 @@
       <p>{{ __("Return by") }} · {{ formatTime(item.return_by,item.timezone) }}</p>
     </article>
   </section>
-  <section v-if="view==='assignments'" class="dn-records">
-    <h2>{{ __("Assigned resources") }}</h2>
-    <p v-if="!busy && !error && !assignments.length" class="dn-empty">{{ __("You have no assigned resources.") }}</p>
-    <article v-for="item in assignments" :key="item.id" class="dn-record">
-      <header><strong>{{ item.label }}</strong><span>{{ item.location }}</span></header>
-      <p>{{ formatTime(item.starts_at,item.timezone) }} – {{ formatTime(item.ends_at,item.timezone) || __("Without end date") }}</p>
-      <form class="dn-pills" @submit.prevent="releaseAssignment(item)">
-        <label>{{ __("Start") }}<input type="datetime-local" v-model="item.releaseStart" required></label>
-        <label>{{ __("End") }}<input type="datetime-local" v-model="item.releaseEnd" required></label>
-        <button type="submit">{{ __("Open for booking") }}</button>
-      </form>
-      <ul><li v-for="part in item.releases" :key="part.id">
-        {{ formatTime(part.starts_at,item.timezone) }} – {{ formatTime(part.ends_at,item.timezone) }}
-        <button type="button" @click="revokeAssignment(part.id)">{{ __("Withdraw release") }}</button>
-      </li></ul>
-    </article>
-  </section>
   <section v-if="view==='qr' && qr" class="dn-records">
     <h2>{{ qr.label }}</h2>
     <p v-if="!qr.items.length">{{ __("No active booking was found for this resource.") }}</p>
     <article v-for="i in qr.items" :key="i.id" class="dn-record">
       <p>{{ formatTime(i.starts_at,qr.timezone) }}</p>
-      <button v-if="i.can_check_in" type="button" class="dn-primary" @click="checkIn(i.id)">{{ __("Confirm arrival") }}</button>
+      <button v-if="i.can_check_in" type="button" class="dn-primary" @click="checkIn(i.id)"><BookingIcon name="success" />{{ __("Confirm arrival") }}</button>
       <span v-else>{{ __(i.status) }}</span>
     </article>
   </section>
@@ -305,7 +318,10 @@
 </template>
 
 <script setup lang="ts">
+import BookingIcon from "./BookingIcon.vue";
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
+import BookingAvatar from "./BookingAvatar.vue";
+import {mapLabel} from "./map_math.mjs";
 import {__, call, datetimeParts, formatPeriod, formatTime, futureDefault, post, requestId} from "./client";
 
 const props = defineProps<{page?: any; initial?: {locations: any[]; preferences: any; capabilities: any}}>();
@@ -319,16 +335,16 @@ const parts = path.split("/");
 const entry = props.page ? params.get("view") : parts[2];
 const token = props.page ? params.get("resource") : entry === "resource" ? decodeURIComponent(parts[3] || "") : "";
 const focusedBooking = ref(props.page ? params.get("reservation") : entry === "reservation" ? decodeURIComponent(parts[3] || "") : "");
-const view = ref(token ? "qr" : entry === "assignments" || entry === "equipment" ? entry : "main");
+const view = ref(token ? "qr" : entry === "equipment" ? entry : "main");
 const tabs = [
-    {id:"main", label:__("Booking")},
-    {id:"assignments", label:__("Assigned resources")},
-    {id:"equipment", label:__("Equipment in my custody")},
+    {id:"main", icon:"calender", label:__("Booking"), short:__("Resources")},
+    {id:"equipment", icon:"laptop", label:__("Equipment in my custody"), short:__("In my custody")},
 ];
-const displays = [{id:"map",label:__("Map")}, {id:"list",label:__("List")}, {id:"schedule",label:__("Schedule")}];
+const displays = [{id:"map",icon:"location",label:__("Map")}, {id:"list",icon:"bullet-list",label:__("List")}, {id:"schedule",icon:"time",label:__("Schedule")}];
 const display = ref("map");
 const favoritesOnly = ref(entry === "favorites");
-const filtersOpen = ref(false);
+const assignedOnly = ref(entry === "assignments");
+const filtersOpen = ref(assignedOnly.value);
 const loading = ref(true);
 const loadError = ref("");
 const recordsReady = ref(false);
@@ -350,6 +366,10 @@ const materials = ref<{
     can_link_meeting: boolean,
 } | null>(null);
 const assignments = ref<any[]>([]);
+const assignedIds = computed(()=>new Set(assignments.value.map(item=>item.resource)));
+const selectedAssignments = computed(()=>assignments.value.filter(item=>item.resource===selected.value?.id));
+const assignmentError = ref("");
+let assignmentRevision = 0;
 const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string|number>>({});
 const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
 const location = ref(""), category = ref(""), purpose = ref(""), originLabel = ref(""), editing = ref("");
@@ -360,11 +380,22 @@ const incidentText = ref(""), incidentOpen = ref(false), createEvent = ref(false
 const availableOnly = ref(false), busy = ref(false), skipHolidays = ref(false);
 const repeat = ref(""), repeatCount = ref(4), participantCount = ref(0), capacity = ref<number | string>("");
 const zoom = ref(1), pan = ref({x:0,y:0});
+const mapElement = ref<SVGSVGElement>();
+const mapScale = ref(1);
+watch([mapElement, plan, zoom], ([svg, currentPlan, factor], _, onCleanup)=>{
+    if (!svg || !currentPlan) return;
+    const resize = new ResizeObserver(([entry])=>{
+        const {width, height} = entry.contentRect;
+        if (width && height) mapScale.value = factor * Math.min(width/currentPlan.width, height/currentPlan.height);
+    });
+    resize.observe(svg);
+    onCleanup(()=>resize.disconnect());
+}, {flush:"post"});
 let pointer: {x:number;y:number;id:number} | undefined;
 let refreshTimer: number | undefined;
 let generation = 0;
 const locationLabel = computed(()=>locations.value.find(place=>place.id===location.value)?.label);
-const filterCount = computed(()=>[search.value, capacity.value, ...Object.values(featureValues.value)].filter(Boolean).length);
+const filterCount = computed(()=>[assignedOnly.value, search.value, capacity.value, ...Object.values(featureValues.value)].filter(Boolean).length);
 const inBundle = computed(()=>bundle.value.some(line=>line.resource===selected.value?.id));
 const orderedBookings = computed(()=>{
     const now = Date.now();
@@ -380,6 +411,7 @@ const types = computed(()=>[...new Map(resources.value.map(r=>[r.type,{id:r.type
 const usesCapacity = computed(()=>resources.value.some(r=>r.capabilities.includes("Capacity")));
 const filtered = computed(()=>resources.value.filter(r=>
     (!category.value || r.type===category.value) && (!availableOnly.value || r.state === "free") &&
+    (!assignedOnly.value || assignedIds.value.has(r.id)) &&
     (!favoritesOnly.value || favoriteIds.value.includes(r.id)) && Number(r.capacity)>=Number(capacity.value || 0) &&
     (!search.value || (r.label+" "+r.code).toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) &&
     Object.entries(featureValues.value).every(([key,value])=>value==="" || r.features?.some((f:any)=>
@@ -405,7 +437,13 @@ async function run<T>(work: ()=>Promise<T>, success?: string) {
 }
 
 function resetViewport(){zoom.value=1;pan.value={x:0,y:0};}
-function zoomBy(n:number){zoom.value=Math.min(5,Math.max(1,zoom.value*n));if(zoom.value===1)resetViewport();}
+function zoomBy(n:number){
+    const old=zoom.value;
+    zoom.value=Math.min(5,Math.max(1,old*n));
+    const shift=(coordinate:number, size:number)=>Math.min(size*(1-1/zoom.value),
+        Math.max(0,coordinate+size*(1/old-1/zoom.value)/2));
+    pan.value={x:shift(pan.value.x,plan.value.width),y:shift(pan.value.y,plan.value.height)};
+}
 function panStart(e:PointerEvent){if(!plan.value || zoom.value===1)return;pointer={x:e.clientX,y:e.clientY,id:e.pointerId};}
 function panMove(e:PointerEvent){
     if (!pointer || pointer.id!==e.pointerId) return;
@@ -418,7 +456,21 @@ function panMove(e:PointerEvent){
 }
 function panEnd(){pointer=undefined;}
 function state(id:string){return byId.value.get(id)?.state || "unavailable";}
-function resourceLabel(id:string){return (byId.value.get(id)?.label||id)+" · "+stateLabel(state(id));}
+function resourceLabel(id:string){
+    const resource=byId.value.get(id);
+    return [resource?.label || id, assignedIds.value.has(id) ? __("My assignments") : "",
+        ...(resource?.occupants||[]), stateLabel(state(id))].filter(Boolean).join(" · ");
+}
+function markerTransform(shape:any, pin:boolean){
+    const scale=mapScale.value;
+    const half=shape.shape==="rectangle" ? shape.height/2 : 12;
+    const size=pin ? 9 : 14;
+    const factor=Math.min(1, Math.max(.68, half*scale/26)) / scale;
+    const x=shape.x+(pin && shape.shape==="rectangle" ? shape.width/2 : 0);
+    const y=shape.y+(pin && shape.shape!=="rectangle" ? half : -half);
+    const clamp=(center:number,limit:number)=>Math.max(size*factor, Math.min(center, limit-size*factor));
+    return "translate("+clamp(x,plan.value.width)+" "+clamp(y,plan.value.height)+") scale("+factor+")";
+}
 function featureText(record:any){
     const value=record.value;
     const label=(v:any)=>record.options.find((item:any)=>item.value===v)?.label || v;
@@ -487,9 +539,22 @@ async function refreshRecords() {
     }
 }
 
+async function refreshAssignments(){
+    const revision=++assignmentRevision;
+    try {
+        const rows=await call("assignments.list_my");
+        if(revision!==assignmentRevision) return;
+        const previous=new Map(assignments.value.map(row=>[row.id,row]));
+        assignments.value=rows.map((row:any)=>({...previous.get(row.id),...row}));
+        assignmentError.value="";
+    } catch(problem) {
+        if(revision!==assignmentRevision) return;
+        assignments.value=[];
+        assignmentError.value=(problem as Error).message;
+    }
+}
 async function reloadTab() {
-    if(view.value==="main") await Promise.all([refreshRecords(), reload()]);
-    if(view.value==="assignments") assignments.value=await call("assignments.list_my");
+    if(view.value==="main") await Promise.all([refreshRecords(), refreshAssignments(), reload()]);
     if(view.value==="equipment") equipment.value=await call("equipment.list_my");
     if(view.value==="qr" && token) qr.value=await call("bookings.get_qr",{qr_token:token});
 }
@@ -543,6 +608,7 @@ function resetFilters(){
     featureValues.value={};
     availableOnly.value=false;
     favoritesOnly.value=false;
+    assignedOnly.value=false;
 }
 function closeDetails(){
     selected.value=null;
@@ -728,6 +794,7 @@ async function checkOut(item:string){await run(async()=>{
 },__("The remaining time was released."));}
 async function releaseAssignment(item:any){await run(async()=>{
     await post("assignments.release",{assignment:item.id,starts_at:item.releaseStart,ends_at:item.releaseEnd,request_id:requestId()});
+    item.releaseStart=item.releaseEnd="";
     await reloadTab();
 },__("The assigned resource is open for booking."));}
 async function revokeAssignment(release:string){await run(async()=>{
@@ -741,7 +808,9 @@ let disposed = false;
 function scheduleRefresh(){
     clearTimeout(refreshTimer);
     refreshTimer=window.setTimeout(()=>{
-        if(view.value==="main" && !busy.value) void reloadTab();
+        if(disposed || view.value!=="main") return;
+        if(busy.value) scheduleRefresh();
+        else void reloadTab();
     },600);
 }
 watch(location,()=>{
@@ -766,7 +835,7 @@ watch([start,end],()=>{
     generation++;
     loading.value=true;
     scheduleRefresh();
-});
+},{flush:"sync"});
 watch([repeat,repeatCount,purpose,skipHolidays,start,end,bundle],()=>{occurrences.value=[];excluded.value=[];},{deep:true});
 watch(byId, visible=>{
     if(selected.value && !visible.has(selected.value.id)) closeDetails();
@@ -792,11 +861,16 @@ onMounted(async()=>{
         const boot = props.initial;
         const [permitted, prefs, flags] = boot ? [boot.locations, boot.preferences, boot.capabilities] :
             await Promise.all([call("locations.list_allowed"),call("configuration.get_preferences"),call("configuration.get_capabilities")]);
+        if(disposed) return;
         locations.value=permitted;favoriteIds.value=prefs.favorites||[];
         setupDesk(flags);
         calendarEnabled.value=flags.calendar && path.startsWith("/app");
         coordinator.value=flags.administrator || flags.operations.includes("Book for Others");
-        const requested = params.get("location");
+        let requested = params.get("location");
+        if(entry==="assignments" && !requested) {
+            await refreshAssignments();
+            requested=assignments.value.find(item=>permitted.some((p:any)=>p.id===item.location))?.location;
+        }
         location.value = permitted.find((place:any)=>place.id===requested)?.id || permitted.find((place:any)=>place.id===prefs.location)?.id || permitted[0]?.id || "";
         zone.value=permitted.find((p:any)=>p.id===location.value)?.timezone || zone.value;
         [start.value,end.value]=futureDefault(zone.value);
@@ -821,7 +895,7 @@ onMounted(async()=>{
         recordsReady.value=true;
     }
     await nextTick();
-    if(entry==="waitlist") reveal(waiting.value);
+    if(entry==="waitlist") waiting.value?.scrollIntoView({block:"nearest"});
     if(entry==="my" || focusedBooking.value) reveal(myRecords.value);
     const realtime=(window as any).frappe?.realtime;
     realtime?.on("dinext_booking_availability_changed",scheduleRefresh);
@@ -833,6 +907,7 @@ onUnmounted(()=>{
     disposed=true;
     generation++;
     recordsRevision++;
+    assignmentRevision++;
     clearTimeout(refreshTimer);window.removeEventListener("focus",scheduleRefresh);
     const realtime=(window as any).frappe?.realtime;
     realtime?.off("dinext_booking_availability_changed",scheduleRefresh);

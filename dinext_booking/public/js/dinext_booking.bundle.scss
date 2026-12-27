@@ -15,7 +15,11 @@
     font: inherit; color: inherit; padding: .48rem .7rem; border: 1px solid var(--dn-border);
     border-radius: .4rem; background: var(--dn-bg); max-width: 100%;
   }
-  button { cursor: pointer; min-height: 36px; }
+  button { cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .dn-icon {
+    display: inline-block; width: 16px; height: 16px; flex: none; vertical-align: middle;
+    color: inherit; --icon-stroke: currentColor; --icon-fill: currentColor; pointer-events: none;
+  }
   button:disabled { opacity: .52; cursor: default; }
   button:focus-visible, g:focus-visible, input:focus-visible, select:focus-visible {
     outline: 2px solid var(--dn-accent); outline-offset: 2px;
@@ -129,6 +133,7 @@
   }
   .dn-origin { color: var(--dn-muted); }
   .dn-sections { display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .dn-short { display: none; }
   .dn-sections button {
     padding: 10px 0; border: none; border-bottom: 2px solid transparent; border-radius: 0;
     color: var(--dn-muted); background: none; margin-bottom: -1px;
@@ -159,6 +164,39 @@
   .dn-map {
     min-height: 0; max-height: 65vh; height: auto; width: 100%; background: var(--surface);
   }
+  .dn-avatar, .dn-face, .dn-assigned-badge, .dn-person { display: inline-flex; align-items: center; gap: 5px; }
+  .dn-person { gap: 8px; }
+  .dn-avatar {
+    gap: 0; font-size: 11px; line-height: 1; font-weight: 600;
+    small { margin-left: -4px; padding: 3px; border-radius: 8px; color: var(--dn-text); background: var(--dn-bg); }
+  }
+  .dn-face {
+    width: 28px; height: 28px; justify-content: center; background: var(--blue-100, #dbeafe);
+    color: var(--blue-800, #1e40af); border: 2px solid var(--dn-bg); border-radius: 50%; overflow: hidden;
+    img { width: 100%; height: 100%; object-fit: cover; }
+  }
+  .dn-avatars, .dn-pin { pointer-events: none; }
+  .dn-pin {
+    --icon-stroke: var(--dn-bg); --icon-fill: var(--dn-bg); color: var(--dn-bg);
+    circle { stroke: var(--dn-bg); stroke-width: 1px; fill: var(--purple-600, #7442bd); fill-opacity: 1; }
+  }
+  .dn-assigned-badge { color: var(--purple-600,#7442bd); font-size: var(--text-xs, 12px); }
+  .dn-assignment {
+    border-top: var(--line); padding-top: 10px; font-size: var(--text-sm, 14px);
+    summary { cursor: pointer; font-weight: 500; }
+    .dn-icon { margin-inline-end: 4px; }
+    p { color: var(--dn-muted); margin: 8px 0; }
+    form { display: grid; gap: 6px; }
+  }
+  .dn-map.zoomed { touch-action: none; cursor: grab; }
+  .dn-shape-label {
+    pointer-events: none;
+    > div {
+      height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+      color: var(--dn-text); font-weight: 600; line-height: 1.07; padding-inline: .15em;
+    }
+    span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  }
   .dn-map-tools {
     position: absolute; right: 12px; margin-top: 12px; padding: 2px; z-index: 1; gap: 0;
     border: var(--line); border-radius: var(--radius); background: var(--dn-bg);
@@ -175,7 +213,7 @@
     &.selected { background: var(--surface); box-shadow: inset 3px 0 var(--dn-accent); }
   }
   .dn-resource-list time { color: var(--dn-muted); font-size: var(--text-xs, 12px); }
-  .dn-resource-list strong { font-weight: 500; }
+  .dn-resource-list strong { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
   .dn-details {
     scroll-margin-top: 125px; padding: 14px; gap: 10px; align-items: stretch; border-radius: var(--radius);
     > .dn-primary { width: 100%; }
@@ -216,7 +254,9 @@
   }
   @container booking (max-width: 600px) {
     .dn-sections { gap: 0 12px; font-size: 13px; flex-wrap: nowrap; width: 100%; }
-    .dn-sections button { padding: 8px 0; }
+    .dn-sections button { padding: 8px 0; white-space: nowrap; flex: 1 auto; }
+    .dn-sections button span:first-child { display: none; }
+    .dn-sections .dn-short { display: inline; }
     .dn-booking-toolbar { gap: 4px; }
     .dn-filters { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 10px 0; gap: 8px; }
     .dn-filters label:nth-child(2), .dn-filters label:nth-child(3) { grid-column: span 1; }
@@ -228,8 +268,21 @@
     .dn-map-tools button { min-width: 36px; }
     .dn-results-bar { gap: 6px; padding: 8px; }
     .dn-refine { font-size: 12px; gap: 6px; }
+    .dn-refine .dn-check { gap: 3px; }
+    .dn-refine button { padding-inline: 6px; }
+    .dn-switch button { padding-inline: 5px; gap: 4px; }
+    .dn-sections button { gap: 5px; }
+    .dn-icon { width: 15px; height: 15px; }
     .dn-legend { padding: 8px; }
     button { min-height: 34px; }
+  }
+  @container booking (max-width: 315px) {
+    .dn-filters label:nth-child(2), .dn-filters label:nth-child(3) {
+      grid-row: auto; grid-column: span 2; display: grid; grid-template-columns: 1fr 160px; align-items: center;
+    }
+    .dn-sections { font-size: 12px; gap: 6px; }
+    .dn-switch button { padding-inline: 3px; font-size: 12px; }
+    .dn-refine { font-size: 11px; }
   }
 }
 .dn-personal { container: booking / inline-size; }
