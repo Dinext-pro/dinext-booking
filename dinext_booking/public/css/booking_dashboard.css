@@ -1,3 +1,44 @@
 [data-widget-id="section-booking-analytics"] .chart-container {
     --charts-legend-value: var(--charts-label-color);
 }
+
+/* Frappe keeps the final date even when it is only one tick after the previous label. */
+[data-widget-id="booking-activity-by-day"] .x.axis > g:has(text:not(:empty)) + g:last-child text {
+    text-anchor: start;
+}
+
+@media (min-width: 601px) and (max-width: 1050px) {
+    #page-Workspaces:has([data-settings-name="Booking Configuration"]) .page-head .title-text {
+        max-width: none;
+    }
+}
+
+/* Keep custom widget appearance and spacing selected in the dashboard editor. */
+[data-settings-name="Booking Configuration"] .dinext-workspace-hub__section:not([data-spacing]) {
+    --dx-gap: var(--margin-xs);
+}
+
+[data-settings-name="Booking Configuration"] .dinext-workspace-hub__card:not([data-density]) {
+    padding: var(--padding-xs) var(--padding-sm);
+    min-height: 44px;
+}
+
+[data-settings-name="Booking Configuration"] .dinext-workspace-hub__card:not([data-border]) {
+    border: 0;
+}
+
+[data-settings-name="Booking Configuration"] .dinext-workspace-hub__card:not([data-background]):hover {
+    background: var(--btn-default-hover-bg);
+    box-shadow: none;
+}
+
+[data-settings-name="Booking Configuration"] .dinext-workspace-hub__card-description {
+    margin-top: 0;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+}
+
+[data-settings-name="Booking Configuration"] .dinext-workspace-hub__card-title .dx-widget-heading-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
