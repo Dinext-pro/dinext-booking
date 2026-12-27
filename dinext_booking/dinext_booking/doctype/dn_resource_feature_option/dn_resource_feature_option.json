@@ -1,0 +1,29 @@
+{
+  "doctype": "DocType",
+  "name": "DN Resource Feature Option",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "value",
+      "fieldtype": "Data",
+      "label": "Value",
+      "reqd": 1
+    },
+    {
+      "fieldname": "label",
+      "fieldtype": "Data",
+      "label": "Label",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "value",
+    "label"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}

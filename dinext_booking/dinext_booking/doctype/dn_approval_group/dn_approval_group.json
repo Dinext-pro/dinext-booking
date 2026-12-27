@@ -1,0 +1,23 @@
+{
+  "doctype": "DocType",
+  "name": "DN Approval Group",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "user_group",
+      "fieldtype": "Link",
+      "label": "User Group",
+      "options": "User Group",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "user_group"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}

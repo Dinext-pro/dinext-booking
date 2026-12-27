@@ -1,0 +1,174 @@
+{
+  "doctype": "DocType",
+  "name": "DN Resource",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "resource_code",
+      "fieldtype": "Data",
+      "label": "Resource Code",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "display_name",
+      "fieldtype": "Data",
+      "label": "Display Name",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "resource_type",
+      "fieldtype": "Link",
+      "label": "Resource Type",
+      "options": "DN Resource Type",
+      "reqd": 1
+    },
+    {
+      "fieldname": "booking_location",
+      "fieldtype": "Link",
+      "label": "Booking Location",
+      "options": "DN Booking Location",
+      "reqd": 1
+    },
+    {
+      "fieldname": "asset",
+      "fieldtype": "Link",
+      "label": "Asset",
+      "options": "Asset",
+      "unique": 1
+    },
+    {
+      "fieldname": "capacity",
+      "fieldtype": "Int",
+      "label": "Capacity"
+    },
+    {
+      "fieldname": "description",
+      "fieldtype": "Small Text",
+      "label": "Description"
+    },
+    {
+      "fieldname": "image",
+      "fieldtype": "Attach Image",
+      "label": "Image"
+    },
+    {
+      "fieldname": "features",
+      "fieldtype": "Table",
+      "label": "Features",
+      "options": "DN Resource Feature Value"
+    },
+    {
+      "fieldname": "policy",
+      "fieldtype": "Link",
+      "label": "Policy",
+      "options": "DN Booking Policy"
+    },
+    {
+      "fieldname": "operational_status",
+      "fieldtype": "Select",
+      "label": "Operational Status",
+      "options": "Active\nMaintenance\nInactive",
+      "default": "Active"
+    },
+    {
+      "fieldname": "responsible_user",
+      "fieldtype": "Link",
+      "label": "Responsible User",
+      "options": "User"
+    },
+    {
+      "fieldname": "operator_group",
+      "fieldtype": "Link",
+      "label": "Operator Group",
+      "options": "User Group"
+    },
+    {
+      "fieldname": "pickup_location",
+      "fieldtype": "Link",
+      "label": "Pickup Location",
+      "options": "DN Booking Location"
+    },
+    {
+      "fieldname": "current_location",
+      "fieldtype": "Link",
+      "label": "Current Location",
+      "options": "DN Booking Location",
+      "read_only": 1
+    },
+    {
+      "fieldname": "current_holder",
+      "fieldtype": "Link",
+      "label": "Current Holder",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "qr_token",
+      "fieldtype": "Data",
+      "label": "QR Token",
+      "unique": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    }
+  ],
+  "field_order": [
+    "resource_code",
+    "display_name",
+    "resource_type",
+    "booking_location",
+    "asset",
+    "capacity",
+    "description",
+    "image",
+    "features",
+    "policy",
+    "operational_status",
+    "responsible_user",
+    "operator_group",
+    "pickup_location",
+    "current_location",
+    "current_holder",
+    "qr_token",
+    "enabled"
+  ],
+  "permissions": [
+    {
+      "role": "Booking Administrator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "select": 1,
+      "report": 1,
+      "export": 1,
+      "import": 1
+    },
+    {
+      "role": "Booking Analyst",
+      "select": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "Booking Facility Manager",
+      "select": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "field:resource_code",
+  "title_field": "display_name",
+  "allow_import": 1,
+  "track_changes": 1
+}

@@ -1,0 +1,89 @@
+{
+  "types": [
+    {
+      "label": "Desk",
+      "capabilities": [
+        "Map",
+        "Features",
+        "Assignment",
+        "Recurrence",
+        "Group Booking",
+        "Waitlist",
+        "Check In",
+        "QR",
+        "Asset",
+        "Project"
+      ],
+      "policy": {
+        "min_minutes": 30,
+        "max_minutes": 720,
+        "advance_days": 30,
+        "no_parallel_key": "desk",
+        "late_minutes": 30,
+        "requires_check_in": true
+      }
+    },
+    {
+      "label": "Meeting Room",
+      "capabilities": [
+        "Map",
+        "Capacity",
+        "Features",
+        "Recurrence",
+        "Waitlist",
+        "Check In",
+        "QR",
+        "Calendar",
+        "Companions",
+        "Project"
+      ],
+      "policy": {
+        "max_minutes": 480,
+        "buffer_after": 15,
+        "requires_check_in": true
+      }
+    },
+    {
+      "label": "Parking Space",
+      "capabilities": [
+        "Map",
+        "Features",
+        "Assignment",
+        "Recurrence",
+        "Group Booking",
+        "Waitlist",
+        "Check In",
+        "QR"
+      ],
+      "policy": {
+        "min_minutes": 30,
+        "advance_days": 30,
+        "late_minutes": 30,
+        "no_parallel_key": "parking"
+      }
+    },
+    {
+      "label": "Portable Equipment",
+      "capabilities": [
+        "Map",
+        "Features",
+        "Handover",
+        "Transfer",
+        "Relocation",
+        "Asset",
+        "Maintenance",
+        "Recurrence",
+        "Waitlist",
+        "Project"
+      ],
+      "policy": {
+        "min_minutes": 30,
+        "max_minutes": 10080,
+        "advance_days": 60,
+        "buffer_before": 15,
+        "buffer_after": 15,
+        "allow_cross_day": true
+      }
+    }
+  ]
+}

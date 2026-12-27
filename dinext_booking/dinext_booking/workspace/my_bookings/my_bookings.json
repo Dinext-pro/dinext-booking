@@ -1,0 +1,21 @@
+{
+  "doctype": "Workspace",
+  "name": "My Bookings",
+  "title": "My Bookings",
+  "label": "My Bookings",
+  "module": "Dinext Booking",
+  "public": 1,
+  "icon": "calendar",
+  "sequence_id": 86,
+  "content": "[{\"id\":\"my_bookings-0\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Resource Booking\",\"col\":4}}]",
+  "shortcuts": [
+    {
+      "label": "Resource Booking",
+      "type": "Page",
+      "link_to": "resource-booking",
+      "doc_view": "List",
+      "color": "Blue"
+    }
+  ],
+  "roles": []
+}

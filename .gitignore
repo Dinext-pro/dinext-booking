@@ -4,8 +4,9 @@ __pycache__/
 *.log
 .venv/
 node_modules/
+**/public/node_modules
 coverage/
 .coverage*
-public/dist/
+**/public/dist/
 cypress/screenshots/
 cypress/videos/

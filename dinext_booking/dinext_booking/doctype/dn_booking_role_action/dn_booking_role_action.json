@@ -1,0 +1,31 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Role Action",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "role",
+      "fieldtype": "Link",
+      "label": "Role",
+      "options": "Role",
+      "reqd": 1
+    },
+    {
+      "fieldname": "operation",
+      "fieldtype": "Select",
+      "label": "Operation",
+      "options": "View\nBook\nBook for Others\nView Occupants\nManage Bookings\nApprove\nOperate\nManage Resources\nEdit Map\nPublish Map\nView Reports",
+      "reqd": 1
+    }
+  ],
+  "field_order": [
+    "role",
+    "operation"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}

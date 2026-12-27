@@ -1,0 +1,80 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Outbox",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "dedupe_key",
+      "fieldtype": "Data",
+      "label": "Dedupe Key",
+      "unique": 1
+    },
+    {
+      "fieldname": "event",
+      "fieldtype": "Data",
+      "label": "Event"
+    },
+    {
+      "fieldname": "booking",
+      "fieldtype": "Link",
+      "label": "Booking",
+      "options": "DN Booking"
+    },
+    {
+      "fieldname": "recipient",
+      "fieldtype": "Link",
+      "label": "Recipient",
+      "options": "User"
+    },
+    {
+      "fieldname": "channel",
+      "fieldtype": "Data",
+      "label": "Channel"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Pending\nSent\nFailed",
+      "default": "Pending"
+    },
+    {
+      "fieldname": "attempts",
+      "fieldtype": "Int",
+      "label": "Attempts"
+    },
+    {
+      "fieldname": "next_attempt_at",
+      "fieldtype": "Datetime",
+      "label": "Next Attempt At"
+    },
+    {
+      "fieldname": "sent_at",
+      "fieldtype": "Datetime",
+      "label": "Sent At"
+    },
+    {
+      "fieldname": "payload",
+      "fieldtype": "JSON",
+      "label": "Payload"
+    }
+  ],
+  "field_order": [
+    "dedupe_key",
+    "event",
+    "booking",
+    "recipient",
+    "channel",
+    "status",
+    "attempts",
+    "next_attempt_at",
+    "sent_at",
+    "payload"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "hash"
+}

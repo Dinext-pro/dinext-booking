@@ -1,0 +1,20 @@
+{
+  "doctype": "Report",
+  "name": "Resource Utilization",
+  "report_name": "Resource Utilization",
+  "ref_doctype": "DN Resource",
+  "module": "Dinext Booking",
+  "report_type": "Script Report",
+  "is_standard": "Yes",
+  "roles": [
+    {
+      "role": "Booking Administrator"
+    },
+    {
+      "role": "Booking Analyst"
+    },
+    {
+      "role": "Booking Facility Manager"
+    }
+  ]
+}

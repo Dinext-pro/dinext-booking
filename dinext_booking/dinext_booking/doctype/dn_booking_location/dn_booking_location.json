@@ -1,0 +1,118 @@
+{
+  "doctype": "DocType",
+  "name": "DN Booking Location",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "location",
+      "fieldtype": "Link",
+      "label": "Location",
+      "options": "Location",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "location_type",
+      "fieldtype": "Link",
+      "label": "Location Type",
+      "options": "DN Booking Location Type"
+    },
+    {
+      "fieldname": "company",
+      "fieldtype": "Link",
+      "label": "Company",
+      "options": "Company",
+      "reqd": 1
+    },
+    {
+      "fieldname": "branch",
+      "fieldtype": "Link",
+      "label": "Branch",
+      "options": "Branch"
+    },
+    {
+      "fieldname": "timezone",
+      "fieldtype": "Data",
+      "label": "Timezone"
+    },
+    {
+      "fieldname": "holiday_list",
+      "fieldtype": "Link",
+      "label": "Holiday List",
+      "options": "Holiday List"
+    },
+    {
+      "fieldname": "default_policy",
+      "fieldtype": "Link",
+      "label": "Default Policy",
+      "options": "DN Booking Policy"
+    },
+    {
+      "fieldname": "active_floor_plan",
+      "fieldtype": "Link",
+      "label": "Active Floor Plan",
+      "options": "DN Floor Plan",
+      "read_only": 1
+    },
+    {
+      "fieldname": "privacy_mode",
+      "fieldtype": "Select",
+      "label": "Privacy Mode",
+      "options": "Busy Only\nInternal Team\nAllowed Groups",
+      "default": "Busy Only"
+    },
+    {
+      "fieldname": "occupant_group",
+      "fieldtype": "Link",
+      "label": "Occupant Group",
+      "options": "User Group"
+    },
+    {
+      "fieldname": "manager_group",
+      "fieldtype": "Link",
+      "label": "Manager Group",
+      "options": "User Group"
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    }
+  ],
+  "field_order": [
+    "location",
+    "location_type",
+    "company",
+    "branch",
+    "timezone",
+    "holiday_list",
+    "default_policy",
+    "active_floor_plan",
+    "privacy_mode",
+    "occupant_group",
+    "manager_group",
+    "enabled"
+  ],
+  "permissions": [
+    {
+      "role": "Booking Administrator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "select": 1,
+      "report": 1,
+      "export": 1,
+      "import": 1
+    }
+  ],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "autoname": "field:location",
+  "title_field": "location",
+  "allow_import": 1,
+  "track_changes": 1
+}

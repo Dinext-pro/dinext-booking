@@ -1,0 +1,10 @@
+{
+  "doctype": "Page",
+  "name": "resource-booking",
+  "page_name": "resource-booking",
+  "module": "Dinext Booking",
+  "standard": "Yes",
+  "title": "Resource Booking",
+  "system_page": 0,
+  "roles": []
+}

@@ -1,0 +1,42 @@
+{
+  "doctype": "DocType",
+  "name": "DN Plan Layer",
+  "module": "Dinext Booking",
+  "engine": "InnoDB",
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "layer_key",
+      "fieldtype": "Data",
+      "label": "Layer Key",
+      "reqd": 1
+    },
+    {
+      "fieldname": "label",
+      "fieldtype": "Data",
+      "label": "Label",
+      "reqd": 1
+    },
+    {
+      "fieldname": "sort_order",
+      "fieldtype": "Int",
+      "label": "Sort Order"
+    },
+    {
+      "fieldname": "visible",
+      "fieldtype": "Check",
+      "label": "Visible",
+      "default": "1"
+    }
+  ],
+  "field_order": [
+    "layer_key",
+    "label",
+    "sort_order",
+    "visible"
+  ],
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "istable": 1
+}
