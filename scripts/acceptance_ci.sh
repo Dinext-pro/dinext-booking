@@ -60,9 +60,10 @@ WSGI
 workers=$(nproc)
 if (( workers > 4 )); then workers=4; fi
 printf 'Gunicorn workers: %s\nThreads per worker: 4\n' "$workers" > "$artifacts/performance-runtime.txt"
+# Keep connections open across the 1–3 second pauses between Locust tasks.
 SITES_PATH="$PWD/sites" env/bin/gunicorn --chdir "$PWD/sites" --pythonpath "$RUNNER_TEMP" \
   --bind 127.0.0.1:8000 \
-  --workers "$workers" --threads 4 --worker-class gthread --keep-alive 2 --timeout 120 \
+  --workers "$workers" --threads 4 --worker-class gthread --keep-alive 10 --timeout 120 \
   booking_wsgi:application > "$artifacts/web.log" 2>&1 &
 web_pid=$!
 trap 'kill "$web_pid" "$worker_pid" 2>/dev/null || true' EXIT

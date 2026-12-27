@@ -549,20 +549,29 @@ it("PERSONAL-03 displays the beneficiary on the plan only to an eligible viewer"
 
 it("Retries a dropped availability read once without replaying booking commands", () => {
     cy.login(data.portal, data.password);
-    cy.intercept({method: "GET", pathname: "/api/method/" + API + "availability.get", times: 1},
-        {forceNetworkError: true}).as("firstRead");
-    page();
-    cy.wait("@firstRead").should("have.property", "error");
-    cy.get(SHAPES).should("have.length", 6);
+    let reads = 0;
+    let writes = 0;
+    // Count application attempts. A destroyed socket can trigger several transport retries.
+    cy.visit("/booking?location=" + encodeURIComponent(data.location), {
+        onBeforeLoad(win) {
+            const fetch = win.fetch.bind(win);
+            win.fetch = (input, init) => {
+                const url = String(input);
+                if (url.includes(API + "availability.get") && ++reads === 1) {
+                    return win.Promise.reject(new win.TypeError("Connection lost"));
+                }
+                if (url.includes(API + "configuration.save_preferences") && init?.method === "POST") {
+                    ++writes;
+                    return win.Promise.reject(new win.TypeError("Connection lost"));
+                }
+                return fetch(input, init);
+            };
+        },
+    });
+    cy.get(SHAPES).should("have.length", 6).then(() => expect(reads).to.equal(2));
     cy.get(".dn-map-pane .dn-error").should("not.exist");
     cy.get(SHAPES).first().click();
-    let writes = 0;
-    cy.intercept("POST", "**/" + API + "configuration.save_preferences", req => {
-        ++writes;
-        req.destroy();
-    }).as("save");
-    cy.get('.dn-tools button').first().click();
-    cy.wait("@save").should("have.property", "error");
+    cy.get(".dn-tools button").first().click();
     cy.contains(".dn-error", "The booking request could not be completed.").should("be.visible")
         .then(() => expect(writes).to.equal(1));
 });
