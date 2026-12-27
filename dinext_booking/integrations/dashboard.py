@@ -9,78 +9,78 @@ ANALYTICS_CHARTS = {
 }
 
 CONFIGURATION_SECTIONS = {
-    "Booking Rules and Access": (
+    "Operations and Reports": (
         (
-            "DocType", "DN Booking Settings", "Booking Settings", "es-line-settings",
-            "Enable the booking portal and integrations. Set the default policy and choose which actions each role can perform.",
+            "Page", "booking-operations", "Booking Operations", "es-line-table-view",
+            "Bookings, arrivals and equipment handover.",
         ),
         (
-            "DocType", "DN Booking Grant", "Location Access", "es-line-people",
-            "Grant or deny actions for users, groups and roles at particular locations or resources.",
+            "Report", "Resource Utilization", "Resource Utilization", "es-line-chart",
+            "Planned and actual use by period.",
         ),
         (
-            "DocType", "DN Booking Policy", "Policies", "es-line-calender",
-            "Set booking hours, duration, limits, check-in and approval rules.",
+            "URL", "/app/booking-operations?report=assignments", "Assignments", "es-line-pin",
+            "Who has each resource and for how long.",
         ),
         (
-            "DocType", "DN Policy Binding", "Policy Bindings", "es-line-link",
-            "Apply a policy across the site or to a company, location, resource type or specific resource.",
+            "URL", "/app/booking-operations?report=closures", "Closures", "es-line-lock",
+            "When locations or resources are unavailable.",
         ),
         (
-            "DocType", "DN Booking Notification Rule", "Booking Notification Rule", "es-line-notifications",
-            "Choose who receives booking notifications, when to send them and which channels to use.",
+            "URL", "/app/booking-operations?report=incidents", "Resource Incidents", "es-line-alert-triangle",
+            "Reported issues and their resolution.",
         ),
     ),
     "Resources and Floor Plans": (
         (
-            "DocType", "DN Booking Location Type", "Location Types", "es-line-folder",
-            "Define categories for buildings, floors, parking areas and other locations.",
-        ),
-        (
             "DocType", "DN Booking Location", "Locations", "es-line-location",
-            "Choose where booking is available. Set the time zone, holiday calendar and visibility of names and avatars.",
+            "Time zones, holidays and occupant privacy.",
         ),
         (
-            "DocType", "DN Resource Type", "Resource Types", "es-line-bullet-list",
-            "Define what people can book and which actions each resource type supports.",
-        ),
-        (
-            "DocType", "DN Resource Feature", "Characteristics", "es-line-filter",
-            "Set up filters for choosing a resource, such as a monitor or video conferencing.",
-        ),
-        (
-            "DocType", "DN Resource", "Resources", "es-line-storage",
-            "Add bookable desks, rooms, parking spaces and equipment. Set their location, capacity and features.",
+            "DocType", "DN Resource", "Resources", "es-line-tiles",
+            "Desks, rooms, parking spaces and equipment.",
         ),
         (
             "Page", "booking-plan-editor", "Booking Plan Editor", "es-line-edit",
-            "Upload a floor drawing, place resources on it and publish the map for booking.",
+            "Upload a plan, place resources and publish.",
         ),
         (
-            "DocType", "DN Floor Plan", "Floor Plans", "es-line-plans",
-            "Find published maps, drafts and previous versions for each location.",
+            "DocType", "DN Floor Plan", "Floor Plans", "es-line-image",
+            "Published maps, drafts and previous versions.",
+        ),
+        (
+            "DocType", "DN Booking Location Type", "Location Types", "es-line-tag",
+            "Categories for buildings, floors and other areas.",
+        ),
+        (
+            "DocType", "DN Resource Type", "Resource Types", "es-line-bullet-list",
+            "What users can book and how.",
+        ),
+        (
+            "DocType", "DN Resource Feature", "Characteristics", "es-line-filter",
+            "Filters such as monitors or video conferencing.",
         ),
     ),
-    "Operations and Reports": (
+    "Booking Rules and Access": (
         (
-            "URL", "/app/booking-operations?report=assignments", "Assignments", "es-line-pin",
-            "Review which resources are assigned to users or groups, and for which dates.",
+            "DocType", "DN Booking Settings", "Booking Settings", "es-line-settings",
+            "Portal, integrations, default policy and roles.",
         ),
         (
-            "URL", "/app/booking-operations?report=closures", "Closures", "es-line-lock",
-            "See when locations or individual resources are closed for booking.",
+            "DocType", "DN Booking Grant", "Location Access", "es-line-people",
+            "Permissions for users, groups and roles.",
         ),
         (
-            "URL", "/app/booking-operations?report=incidents", "Resource Incidents", "es-line-alert-triangle",
-            "Review problems reported by users and track their resolution.",
+            "DocType", "DN Booking Policy", "Booking Policies", "es-line-calender",
+            "Hours, limits, check-in and approvals.",
         ),
         (
-            "Page", "booking-operations", "Booking Operations", "es-line-manage",
-            "Review bookings and arrivals, check equipment in or out, and manage unavailability.",
+            "DocType", "DN Policy Binding", "Policy Bindings", "es-line-link",
+            "Where each booking policy applies.",
         ),
         (
-            "Report", "Resource Utilization", "Resource Utilization", "es-line-chart",
-            "Compare planned and recorded use by location, period and resource type.",
+            "DocType", "DN Booking Notification Rule", "Booking Notifications", "es-line-notifications",
+            "Recipients, events and delivery channels.",
         ),
     ),
 }
@@ -88,7 +88,7 @@ CONFIGURATION_SECTIONS = {
 
 def configuration_source():
     return {
-        "sections": [{"section": title, "card_columns": 3} for title in CONFIGURATION_SECTIONS],
+        "sections": [{"section": title, "card_columns": 1, "w": 4} for title in CONFIGURATION_SECTIONS],
         "items": [
             {
                 "section": section,
@@ -128,25 +128,44 @@ def dashboard_sources():
 
 
 def provide():
+    from dinext_common.dinext_dashboard.providers.navigation import card_id
+
     from dinext_booking.i18n import _
 
+    sources = dashboard_sources()
     section = "section-booking-analytics"
     widgets = [
         {
             "id": section,
             "kind": "section",
+            # Reserve the first row before the dashboard packs the navigation groups.
+            "x": 0,
+            "y": 0,
+            "w": 12,
             "title": _("Booking Analytics"),
             "description": _("Booking activity covers the last 14 days by default."),
         },
         *[
-            {"id": chart_id, "kind": "chart", "target": name, "parent": section, "w": 6}
+            {"id": chart_id, "kind": "chart", "target": name, "parent": section, "w": 6, "auto_height": True}
             for chart_id, name in ANALYTICS_CHARTS.items()
         ],
     ]
     return {
         "priority": 25,
-        "pages": {BOOKING_CONFIGURATION: {"widgets": widgets}},
-        "sources": dashboard_sources(),
+        "pages": {
+            BOOKING_CONFIGURATION: {"widgets": widgets, "compact_cards": True, "mobile_fit_content": True},
+        },
+        "sources": sources,
+        # Compact lists use the natural height of each translated link.
+        "patches": [
+            {
+                "page": BOOKING_CONFIGURATION,
+                "action": "update",
+                "id": card_id(BOOKING_CONFIGURATION, item),
+                "values": {"auto_height": True},
+            }
+            for item in sources[BOOKING_CONFIGURATION]["items"]
+        ],
     }
 
 

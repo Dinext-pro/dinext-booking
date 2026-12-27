@@ -86,7 +86,7 @@ Booking Plan Editor,Редактор планов
 Booking Rejected,Бронь отклонена
 Booking request,Заявка на бронирование
 Booking Request Approver Group,Группа согласования заявки
-Booking Settings,Общие настройки бронирования
+Booking Settings,Общие настройки
 Booking update,Изменение брони
 Booking User,Пользователь бронирования
 Booking views,Разделы бронирования
@@ -758,7 +758,7 @@ Replace the unavailable resource,Заменить недоступный рес�
 Location Types,Типы локаций
 Floor Plans,Планы помещений
 Assignments,Закрепления
-Resource Incidents,Инциденты с ресурсами
+Resource Incidents,Инциденты
 Resource display,Отображение ресурсов
 Filters,Фильтры
 Reset filters,Сбросить фильтры
@@ -783,25 +783,27 @@ Assigned to my group,Закреплено за моей группой,Dinext Bo
 My assignments,Мои закрепления,Dinext Booking
 "Manage booking access, resources, floor plans and policies.","Управляйте доступом, ресурсами, планами помещений и правилами бронирования."
 Booking Rules and Access,Правила и доступ
-Enable the booking portal and integrations. Set the default policy and choose which actions each role can perform.,"Включите портал и интеграции, выберите политику по умолчанию и назначьте действия ролям."
-"Grant or deny actions for users, groups and roles at particular locations or resources.","Разрешайте или запрещайте действия пользователям, группам и ролям для выбранных локаций или ресурсов."
-"Set booking hours, duration, limits, check-in and approval rules.","Настройте часы бронирования, длительность, лимиты, отметку о прибытии и согласование."
-"Apply a policy across the site or to a company, location, resource type or specific resource.","Примените политику ко всему сайту, компании, локации, типу или отдельному ресурсу."
-"Choose who receives booking notifications, when to send them and which channels to use.","Выберите получателей уведомлений, события для отправки и каналы доставки."
+Booking Policies,Политики бронирования
+Booking Notifications,Уведомления
+"Bookings, arrivals and equipment handover.","Брони, прибытия и выдача оборудования."
+Planned and actual use by period.,Плановая и фактическая загрузка за период.
+Who has each resource and for how long.,За кем и на какой срок закреплён ресурс.
+When locations or resources are unavailable.,Периоды недоступности локаций и ресурсов.
+Reported issues and their resolution.,Сообщения о проблемах и ход их решения.
+"Time zones, holidays and occupant privacy.","Часовые пояса, выходные и видимость имён и аватаров."
+"Desks, rooms, parking spaces and equipment.","Столы, переговорные, парковки и оборудование."
+"Upload a plan, place resources and publish.","Загрузите схему, разместите ресурсы и опубликуйте карту."
+"Published maps, drafts and previous versions.","Опубликованные карты, черновики и версии."
+"Categories for buildings, floors and other areas.","Категории зданий, этажей и других зон."
+What users can book and how.,Виды ресурсов и доступные действия.
+Filters such as monitors or video conferencing.,Фильтры по оснащению и другим признакам.
+"Portal, integrations, default policy and roles.","Портал, интеграции, основная политика и роли."
+"Permissions for users, groups and roles.","Права пользователей, групп и ролей."
+"Hours, limits, check-in and approvals.","Часы работы, лимиты, отметка о прибытии и согласование."
+Where each booking policy applies.,Для каких локаций и ресурсов действует политика.
+"Recipients, events and delivery channels.","Получатели, события и каналы доставки."
 Resources and Floor Plans,Ресурсы и планы
-"Define categories for buildings, floors, parking areas and other locations.","Задайте категории для зданий, этажей, парковок и других локаций."
-"Choose where booking is available. Set the time zone, holiday calendar and visibility of names and avatars.","Укажите, где можно бронировать. Задайте часовой пояс, календарь выходных и видимость имён и аватаров."
-Define what people can book and which actions each resource type supports.,"Определите, что можно бронировать и какие действия доступны для каждого типа ресурса."
-"Set up filters for choosing a resource, such as a monitor or video conferencing.","Добавьте признаки для выбора ресурса, например наличие монитора или видеосвязи."
-"Add bookable desks, rooms, parking spaces and equipment. Set their location, capacity and features.","Добавьте столы, переговорные, парковочные места и оборудование. Укажите локацию, вместимость и характеристики."
-"Upload a floor drawing, place resources on it and publish the map for booking.","Загрузите схему, разместите на ней ресурсы и опубликуйте карту для бронирования."
-"Find published maps, drafts and previous versions for each location.","Просматривайте опубликованные карты, черновики и предыдущие версии по локациям."
 Operations and Reports,Операции и отчёты
-"Review which resources are assigned to users or groups, and for which dates.","Проверьте, за кем и на какой срок закреплены ресурсы."
-See when locations or individual resources are closed for booking.,"Узнайте, на какое время закрыто бронирование локаций или отдельных ресурсов."
-Review problems reported by users and track their resolution.,Просматривайте сообщения пользователей о проблемах и отслеживайте их решение.
-"Review bookings and arrivals, check equipment in or out, and manage unavailability.","Проверяйте брони и отметки о прибытии, выдавайте и принимайте оборудование, управляйте доступностью."
-"Compare planned and recorded use by location, period and resource type.","Сравнивайте запланированную и фактическую загрузку по локациям, периодам и типам ресурсов."
 My Work,Моя работа
 Workspaces,Рабочие области
 Resources,Ресурсы
