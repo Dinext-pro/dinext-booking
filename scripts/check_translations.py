@@ -6,6 +6,7 @@ import ast
 import csv
 import json
 import re
+import runpy
 import sys
 from pathlib import Path
 
@@ -41,6 +42,12 @@ for path in root.rglob("*"):
                     add(choice)
         for entry in data.get("shortcuts", ()):
             add(entry.get("label"))
+
+provider = runpy.run_path(str(root / "integrations" / "dashboard.py"))["provide"]()
+for source in provider["sources"].values():
+    for card in source.get("items", ()):
+        for field in ("section", "label", "description"):
+            add(card.get(field))
 
 for template in json.loads((root / "setup_templates" / "office.json").read_text())["types"]:
     add(template["label"])

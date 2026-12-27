@@ -65,7 +65,9 @@ const kinds=[
   {id:"assignments",label:__("Assigned resources")},{id:"closures",label:__("Closures")},
   {id:"queue",label:__("Waiting list")},{id:"incidents",label:__("Resource issues")},{id:"usage",label:__("Resource Utilization")}
 ];
-const locations=ref<any[]>([]),location=ref(""),kind=ref("all"),rows=ref<any[]>([]),plan=ref<any>();
+const requestedReport = new URLSearchParams(window.location.search).get("report");
+const kind = ref(kinds.find(report => report.id === requestedReport)?.id || "all");
+const locations=ref<any[]>([]),location=ref(""),rows=ref<any[]>([]),plan=ref<any>();
 const error=ref(""),notice=ref("");
 const category=ref(""),types=ref<{id:string;label:string}[]>([]);
 const zone=computed(()=>locations.value.find(x=>x.id===location.value)?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone);

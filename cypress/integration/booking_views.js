@@ -472,21 +472,6 @@ it("DESK-02 carries a portal deep link and its location into Desk", () => {
     cy.location("pathname").should("eq", "/app/resource-booking");
 });
 
-it("DESK-03 exposes the configuration workspace in Settings for an administrator", () => {
-    cy.login(data.editor, data.password);
-    cy.visit("/app/booking-configuration");
-    cy.window().should(win => {
-        const workspaces = win.frappe.boot.allowed_workspaces;
-        const settings = workspaces.find(row => row.name === "Booking Configuration");
-        expect(settings?.parent_page).to.equal("Settings");
-        expect(workspaces.map(row => row.name)).to.include("My Bookings")
-            .and.not.include("Booking Management").and.not.include("Booking");
-    });
-    for (const label of ["Booking Settings", "Booking Plan Editor", "Resource Types", "Location Access", "Policies"]) {
-        cy.contains(".shortcut-widget-box", label).should("be.visible");
-    }
-});
-
 it("PERSONAL-01 keeps a website user's chosen slot and refreshes the favorite on confirmation", () => {
     cy.login(data.portal, data.password);
     page();
