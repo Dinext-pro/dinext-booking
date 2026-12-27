@@ -18,9 +18,15 @@ function card(label) {
     return cy.contains(`${CARD} ${TITLE}`, label).closest(CARD);
 }
 
+function openDesk(user, path = CONFIGURATION) {
+    cy.login(user, users.password);
+    // Prime Frappe's session boot cache before the browser loads Desk.
+    cy.request({url: path, timeout: 180000}).its("status").should("eq", 200);
+    cy.visit(path);
+}
+
 it("DESK-03 keeps Booking Configuration under Settings for an administrator", () => {
-    cy.login(users.editor, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.editor);
     cy.window().should(win => {
         const workspaces = win.frappe.boot.allowed_workspaces;
         const settings = workspaces.find(row => row.name === "Booking Configuration");
@@ -33,8 +39,7 @@ it("DESK-03 keeps Booking Configuration under Settings for an administrator", ()
 
 it("DESK-04 describes all available configuration links in English", () => {
     cy.viewport(1440, 1600);
-    cy.login(users.editor, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.editor);
     const labels = [
         "Booking Settings", "Location Access", "Policies", "Policy Bindings", "Booking Notification Rule",
         "Location Types", "Locations", "Resource Types", "Characteristics", "Resources", "Booking Plan Editor",
@@ -64,8 +69,7 @@ it("DESK-04 describes all available configuration links in English", () => {
 });
 
 it("DESK-05 displays Russian descriptions beside the links", () => {
-    cy.login(users.portal, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.portal);
     cy.contains(".dinext-dashboard", "Правила и доступ").should("be.visible");
     cy.contains(".dinext-dashboard", "Ресурсы и планы").should("be.visible");
     cy.contains(".dinext-dashboard", "Операции и отчёты").should("be.visible");
@@ -78,8 +82,7 @@ it("DESK-05 displays Russian descriptions beside the links", () => {
 });
 
 it("DESK-06 only describes destinations available to a map editor", () => {
-    cy.login(users.restricted, users.password);
-    cy.visit(CONFIGURATION);
+    openDesk(users.restricted);
     card("Booking Plan Editor").find(DESCRIPTION).should("be.visible");
     cy.get(CARD).should(cards => {
         const routes = [...cards].map(link => link.getAttribute("href"));
@@ -92,8 +95,7 @@ it("DESK-06 only describes destinations available to a map editor", () => {
 });
 
 it("DESK-07 shows role actions and translated help in Booking Settings", () => {
-    cy.login(users.portal, users.password);
-    cy.visit("/app/dn-booking-settings");
+    openDesk(users.portal, "/app/dn-booking-settings");
     const form = ".page-container:visible .form-layout";
     const grid = `${form} [data-fieldname="role_actions"]`;
     cy.get(`${grid} .grid-heading-row`).within(() => {
@@ -118,4 +120,10 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
             }
         });
     cy.get(`${grid} .grid-description`).should("contain.text", "какие действия доступны каждой роли");
+
+    const actions = `${grid} .grid-body [data-fieldname="operation"]`;
+    cy.contains(actions, /^\s*Просматривать\s*$/).should("be.visible");
+    cy.contains(actions, /^\s*Бронировать\s*$/).closest(".grid-row").find(".btn-open-row").click();
+    cy.get(`${grid} .grid-row-open .form-in-grid select[data-fieldname="operation"] option[value="Book"]`)
+        .should("have.text", "Бронировать");
 });
