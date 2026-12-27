@@ -124,6 +124,11 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
     const actions = `${grid} .grid-body [data-fieldname="operation"]`;
     cy.contains(actions, /^\s*Просматривать\s*$/).should("be.visible");
     cy.contains(actions, /^\s*Бронировать\s*$/).closest(".grid-row").find(".btn-open-row").click();
-    cy.get(`${grid} .grid-row-open .form-in-grid select[data-fieldname="operation"] option[value="Book"]`)
-        .should("have.text", "Бронировать");
+    cy.window().should(win => {
+        const editor = win.frappe.ui.form.get_open_grid_form()?.grid_form;
+        const select = editor?.fields_dict.operation?.$input;
+        expect(select?.val()).to.equal("Book");
+        expect(select.find("option:selected").text()).to.equal("Бронировать");
+    });
+    cy.window().then(win => win.frappe.ui.form.close_grid_form());
 });
