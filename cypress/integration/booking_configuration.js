@@ -168,6 +168,7 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         });
     cy.get(`${grid} .grid-description`).should("contain.text", "какие действия доступны каждой роли");
 
+    cy.get(`${grid} .grid-body [data-fieldname="role"]`).should("contain.text", "Пользователь бронирования");
     const actions = `${grid} .grid-body [data-fieldname="operation"]`;
     cy.contains(actions, /^\s*Просматривать\s*$/).should("be.visible");
     cy.contains(actions, /^\s*Бронировать\s*$/).closest(".grid-row").find(".btn-open-row").click();
@@ -187,6 +188,16 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         cy.get(".modal-footer .btn-primary").should("contain.text", "Создать и открыть ресурс");
     });
     cy.window().then(win => win.cur_dialog.hide());
+    cy.viewport(390, 844);
+    cy.get(`${grid} .grid-body .grid-row`).first().should(row => {
+        const role = row.find('[data-fieldname="role"]')[0].getBoundingClientRect();
+        const operation = row.find('[data-fieldname="operation"]')[0].getBoundingClientRect();
+        const edit = row.find(".btn-open-row")[0].getBoundingClientRect();
+        expect(role.width).to.be.greaterThan(0);
+        expect(operation.left).to.be.at.least(role.right - 1);
+        expect(operation.width).to.be.greaterThan(0);
+        expect(edit.right).to.be.at.most(390);
+    });
 });
 
 function analytics(groupBy, failOnStatusCode = true) {

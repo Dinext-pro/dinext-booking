@@ -1,6 +1,11 @@
 frappe.ui.form.on("DN Booking Settings", {
     setup(frm) {
-        const operation = frm.get_field("role_actions").grid.get_docfield("operation");
+        const grid = frm.get_field("role_actions").grid;
+        // Frappe translates Role links only for readers of the Role DocType.
+        if (!frappe.model.can_read("Role")) {
+            grid.get_docfield("role").formatter = value => frappe.utils.escape_html(__(value ?? ""));
+        }
+        const operation = grid.get_docfield("operation");
         operation.context = "Dinext Booking";
         operation.formatter = (value) => frappe.utils.escape_html(__(value ?? "", null, operation.context));
     },
