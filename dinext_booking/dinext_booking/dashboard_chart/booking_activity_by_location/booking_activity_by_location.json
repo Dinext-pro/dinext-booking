@@ -14,5 +14,6 @@
   "time_interval": "Daily",
   "timespan": "Last Month",
   "roles": [],
-  "y_axis": []
+  "y_axis": [],
+  "custom_options": "{\"disableEntryAnimation\":true,\"animate\":false}"
 }

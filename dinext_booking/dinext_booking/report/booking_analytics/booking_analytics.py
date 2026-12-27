@@ -42,6 +42,8 @@ def execute(filters=None):
     return columns, rows, None, {
         "type": chart_type,
         "fieldtype": "Int",
+        "disableEntryAnimation": True,
+        "animate": False,
         "data": data,
     }
 

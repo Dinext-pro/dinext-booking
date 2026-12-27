@@ -15,5 +15,6 @@
   "timespan": "Last Month",
   "roles": [],
   "y_axis": [],
+  "custom_options": "{\"disableEntryAnimation\":true,\"animate\":false}",
   "number_of_groups": 12
 }
