@@ -287,6 +287,14 @@
 }
 .dn-personal { container: booking / inline-size; }
 .layout-main-section .dn-personal { margin: 0 16px 16px; }
+@media(max-width: 860px) {
+  .page-container:has(.dn-personal) .page-title .title-area .title-text { max-width: 65vw; }
+}
 @media(max-width: 575px) {
   .layout-main-section .dn-personal { margin: 0 8px 8px; }
+}
+
+// Keep the Frappe footer's negative row gutters inside the booking page on tablets.
+body:has(#dinext-booking-portal) .web-footer > .container {
+  padding-inline: 15px;
 }

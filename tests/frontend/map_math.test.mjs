@@ -21,6 +21,8 @@ test("Small map labels retain resource numbers and expand on zoom", () => {
     assert.equal(mapLabel("A-00054", 22), "54");
     assert.equal(mapLabel("Стол 01", 35), "С 01");
     assert.equal(mapLabel("Переговорная Север", 38), "П С");
+    assert.equal(mapLabel("Equipment 1000123456", 34), "3456");
+    assert.equal(mapLabel("Meeting Room A West Wing", 33), "MRAW");
     assert.equal(mapLabel("Room B12", 42), "R B12");
     assert.equal(mapLabel("Переговорная Север", 98), "Переговорная Север");
 });

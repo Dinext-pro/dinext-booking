@@ -84,7 +84,7 @@
             @pointerup="panEnd" @pointercancel="panEnd">
             <image :href="plan.background" :width="plan.width" :height="plan.height" x="0" y="0" />
             <g v-for="s in visibleShapes" :key="s.object_key"
-              v-memo="[s,byId.get(s.resource),selected?.id===s.resource,assignedIds.has(s.resource),mapScale]" :class="['dn-shape', s.resource ? ('dn-' + state(s.resource)) : 'dn-area',
+              v-memo="[s,byId.get(s.resource),selected?.id===s.resource,assignedIds.has(s.resource),mapScale,mapElement]" :class="['dn-shape', s.resource ? ('dn-' + state(s.resource)) : 'dn-area',
               { selected: selected?.id === s.resource }]" :tabindex="s.resource ? 0 : -1"
               :aria-label="s.resource ? resourceLabel(s.resource) : s.label" :role="s.resource ? 'button' : 'presentation'"
               @click.stop="s.resource && selectResource(s.resource)" @keydown.enter.prevent="s.resource && selectResource(s.resource)"

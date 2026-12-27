@@ -13,11 +13,14 @@ export function selectedResource(shapes, resource) {
 export function mapLabel(label, width) {
     if (width >= 76) return label;
     // In dense plans keep the distinguishing number, with no leading padding.
-    const suffix = label.match(/(\d+)$/u);
-    if (suffix && (width < 30 || (width < 48 && suffix[1].length > 2))) {
-        return suffix[1].replace(/^0+(?=\d)/, "");
-    }
-    return label.trim().split(/\s+/u).map(word =>
+    const digits = label.match(/(\d+)$/u)?.[1];
+    const short = label.trim().split(/\s+/u).map(word =>
         /\d/u.test(word) || word.length <= 3 ? word : word[0].toUpperCase()
     ).join(" ");
+    if (width >= 48) return short;
+    const limit = Math.max(2, Math.floor(width / 7));
+    if (digits && (width < 30 || digits.length > 2 || short.length > limit)) {
+        return digits.replace(/^0+(?=\d)/, "").slice(-limit);
+    }
+    return short.length > limit ? short.replace(/\s/g, "").slice(0,limit) : short;
 }

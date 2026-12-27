@@ -529,6 +529,10 @@ it("PERSONAL-02 keeps all personal sections within the mobile viewport", () => {
     cy.contains(".dn-records h2", "Equipment in my custody").should("be.visible");
     cy.get(".dn-records .dn-empty").should("be.visible");
     fits();
+    cy.viewport(820, 844);
+    cy.document().should(({documentElement: root}) => {
+        expect(root.scrollWidth).to.be.at.most(root.clientWidth + 1);
+    });
 });
 
 it("PERSONAL-03 displays the beneficiary on the plan only to an eligible viewer", () => {
@@ -543,6 +547,12 @@ it("PERSONAL-03 displays the beneficiary on the plan only to an eligible viewer"
     chooseSlot(6);
     cy.get(".dn-map .dn-avatars img").should("be.visible").and("have.attr", "src", "/assets/frappe/images/default-avatar.png");
     cy.get(".dn-map .dn-avatars").closest(".dn-shape").should("have.attr", "aria-label").and("include", data.report_denied_label);
+    view("List");
+    cy.viewport(375, 812);
+    view("Map");
+    cy.get(".dn-map .dn-avatars .dn-face").should(([face]) => {
+        expect(face.getBoundingClientRect().width).to.be.within(18, 29);
+    });
     chooseSlot(10);
     cy.get(".dn-map .dn-avatars").should("not.exist");
 });
