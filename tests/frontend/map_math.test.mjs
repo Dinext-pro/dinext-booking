@@ -18,6 +18,7 @@ test("AT-20 uses the linked id across geometry revisions",()=>{
 });
 
 test("Small map labels retain resource numbers and expand on zoom", () => {
+    assert.equal(mapLabel("A-00054", 22), "54");
     assert.equal(mapLabel("Стол 01", 35), "С 01");
     assert.equal(mapLabel("Переговорная Север", 38), "П С");
     assert.equal(mapLabel("Room B12", 42), "R B12");

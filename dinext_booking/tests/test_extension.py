@@ -162,6 +162,8 @@ class TestBookingExtension(FrappeTestCase):
         resource = make_resource(self.floor.name, policy=make_policy(requires_check_in=True).name)
         original = self.reserve(resource.name)
         self.check_in(original)
+        active_items = bookings.get(original["booking"])["items"]
+        self.assertTrue(active_items[0]["can_check_out"])
         self.review_policy(resource)
         extra = iso(self.end + timedelta(minutes=30))
         with patch("dinext_booking.extensions.now", return_value=self.start + timedelta(minutes=5)):
@@ -171,7 +173,7 @@ class TestBookingExtension(FrappeTestCase):
             reservations.finish_request(booking_request, "Expired")
         outcome = bookings.get(original["booking"])
         self.assertEqual(outcome["ends_at"], original["ends_at"])
-        self.assertEqual(outcome["items"], [{**original["items"][0], "status": "Checked In"}])
+        self.assertEqual(outcome["items"], active_items)
         self.assertFalse(outcome["has_move"])
         self.assertEqual(frappe.db.get_value("DN Booking Request", booking_request, "status"), "Expired")
 

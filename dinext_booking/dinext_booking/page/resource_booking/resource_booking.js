@@ -12,8 +12,10 @@ frappe.pages["resource-booking"].on_page_load = function (wrapper) {
         if (current !== revision || frappe.get_route()[0] !== "resource-booking") return;
         instance?.unmount();
         page.clear_menu();
-        instance = await window.dinextBooking.mount(element, "booking", page);
-        if (current !== revision) instance?.unmount();
+        instance = null;
+        const mounted = await window.dinextBooking.mount(element, "booking", page, () => current === revision);
+        if (current === revision) instance = mounted;
+        else mounted?.unmount();
     };
     $(wrapper).on("hide", () => {
         revision++;

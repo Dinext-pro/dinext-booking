@@ -486,7 +486,8 @@ it("DESK-03 exposes the configuration workspace in Settings for an administrator
 it("PERSONAL-01 keeps a website user's chosen slot and refreshes the favorite on confirmation", () => {
     cy.login(data.portal, data.password);
     page();
-    chooseSlot(9);
+    // Leave a full gap after the ACL scenario's cleanup buffer.
+    chooseSlot(11);
     cy.location("pathname").should("eq", "/booking");
     cy.get(SHAPES).first().click();
     cy.intercept("POST", "**/dinext_booking.api.v1.configuration.save_preferences").as("favorite");
@@ -499,7 +500,7 @@ it("PERSONAL-01 keeps a website user's chosen slot and refreshes the favorite on
     cy.get(SHAPES).first().should("have.attr", "aria-label", data.label + " · My booking");
     cy.get(".dn-record").should("contain", data.label);
     cy.get(LOCATION).should("have.value", data.location);
-    cy.get(START).should("have.value", interval(9).starts_at.slice(0,16));
+    cy.get(START).should("have.value", interval(11).starts_at.slice(0,16));
 });
 
 it("PERSONAL-02 keeps all personal sections within the mobile viewport", () => {

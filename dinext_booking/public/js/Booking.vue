@@ -4,7 +4,10 @@
     <h1 v-if="!page">{{ __("My Bookings") }}</h1>
     <nav class="dn-sections" :aria-label="__('Booking views')">
       <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="view === tab.id"
-        :class="{active:view === tab.id}" :aria-label="tab.label" @click="chooseView(tab.id)"><BookingIcon :name="tab.icon" /><span>{{ tab.label }}</span><span class="dn-short" aria-hidden="true">{{ tab.short }}</span></button>
+        :class="{active:view === tab.id}" :aria-label="tab.label" @click="chooseView(tab.id)">
+        <BookingIcon :name="tab.icon" />
+        <span>{{ tab.label }}</span><span class="dn-short" aria-hidden="true">{{ tab.short }}</span>
+      </button>
     </nav>
     <span v-if="originLabel" class="dn-origin">{{ originLabel }}</span>
   </div>
@@ -80,7 +83,8 @@
             @wheel.prevent="zoomBy($event.deltaY < 0 ? 1.08 : 0.92)" @pointerdown="panStart" @pointermove="panMove"
             @pointerup="panEnd" @pointercancel="panEnd">
             <image :href="plan.background" :width="plan.width" :height="plan.height" x="0" y="0" />
-            <g v-for="s in visibleShapes" :key="s.object_key" :class="['dn-shape', s.resource ? ('dn-' + state(s.resource)) : 'dn-area',
+            <g v-for="s in visibleShapes" :key="s.object_key"
+              v-memo="[s,byId.get(s.resource),selected?.id===s.resource,assignedIds.has(s.resource),mapScale]" :class="['dn-shape', s.resource ? ('dn-' + state(s.resource)) : 'dn-area',
               { selected: selected?.id === s.resource }]" :tabindex="s.resource ? 0 : -1"
               :aria-label="s.resource ? resourceLabel(s.resource) : s.label" :role="s.resource ? 'button' : 'presentation'"
               @click.stop="s.resource && selectResource(s.resource)" @keydown.enter.prevent="s.resource && selectResource(s.resource)"
@@ -89,7 +93,12 @@
                 :transform="'rotate('+s.rotation+' '+s.x+' '+s.y+')'" rx="3"/>
               <polygon v-else-if="s.shape==='polygon'" :points="s.points.map((p)=>p.join(',')).join(' ')"/>
               <circle v-else-if="s.shape==='marker'" :cx="s.x" :cy="s.y" r="12"/>
-              <foreignObject v-if="s.label && s.shape==='rectangle' && !s.rotation"
+              <text v-if="s.label && s.shape==='rectangle' && s.width*mapScale<48"
+                text-anchor="middle" dominant-baseline="central" :x="s.x" :y="s.y"
+                :style="{fontSize:Math.min(11/mapScale,s.width/3,s.height/1.25)+'px'}">
+                {{ mapLabel(s.label,s.width*mapScale) }}
+              </text>
+              <foreignObject v-else-if="s.label && s.shape==='rectangle' && !s.rotation"
                 :x="s.x-s.width/2" :y="s.y-s.height/2" :width="s.width" :height="s.height"
                 class="dn-shape-label" aria-hidden="true">
                 <div :style="{fontSize:Math.min(12/mapScale,s.height/2.25)+'px'}">
@@ -280,7 +289,7 @@
                 </article>
               </section>
 
-              <section v-if="!focusedBooking" class="dn-records" ref="waiting">
+              <section v-if="!focusedBooking" class="dn-records" data-cy="booking-queue" ref="waiting">
                 <h2>{{ __("Waiting list") }}</h2>
                 <p v-if="!queue.length" class="dn-empty">{{ __("You have no waiting list entries.") }}</p>
                 <article v-for="entry in queue" :key="entry.id" class="dn-record">
@@ -319,7 +328,7 @@
 
 <script setup lang="ts">
 import BookingIcon from "./BookingIcon.vue";
-import {computed, nextTick, onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from "vue";
 import BookingAvatar from "./BookingAvatar.vue";
 import {mapLabel} from "./map_math.mjs";
 import {__, call, datetimeParts, formatPeriod, formatTime, futureDefault, post, requestId} from "./client";
@@ -357,7 +366,7 @@ const labels: Record<string,string> = {free:__("Free"),mine:__("My booking"),bus
     assigned:__("Assigned"),partial:__("Partly busy"),unavailable:__("Unavailable")};
 const stateLabel = (key: string) => labels[key] || labels.unavailable;
 const bundleConflict = ref<{resource: string, alternatives: {id: string, label: string}[]} | null>(null);
-const resources = ref<any[]>([]), locations = ref<any[]>([]), bookings = ref<any[]>([]), bundle = ref<any[]>([]);
+const resources = shallowRef<any[]>([]), locations = ref<any[]>([]), bookings = ref<any[]>([]), bundle = ref<any[]>([]);
 const queue = ref<any[]>([]), equipment = ref<any[]>([]), team = ref<any[]>([]), favoriteIds = ref<string[]>([]);
 const materials = ref<{
     booking: string,
@@ -371,7 +380,7 @@ const selectedAssignments = computed(()=>assignments.value.filter(item=>item.res
 const assignmentError = ref("");
 let assignmentRevision = 0;
 const occurrences = ref<any[]>([]), excluded = ref<string[]>([]), featureFilters = ref<any[]>([]), featureValues = ref<Record<string,string|number>>({});
-const plan = ref<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
+const plan = shallowRef<any>(null), selected = ref<any>(null), policy = ref<any>(null), qr = ref<any>(null);
 const location = ref(""), category = ref(""), purpose = ref(""), originLabel = ref(""), editing = ref("");
 const editingSeries = ref(""), editScope = ref("one"), extending = ref(""), extendTo = ref("");
 const zone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone), start = ref(""), end = ref("");
@@ -818,7 +827,9 @@ watch(location,()=>{
     if(loc)zone.value=loc.timezone;
     if(initializing) return;
     generation++;
+    const keepAssignments=assignedOnly.value;
     resetFilters();
+    assignedOnly.value=keepAssignments;
     closeDetails();
     resources.value=[];
     featureFilters.value=[];
@@ -867,7 +878,8 @@ onMounted(async()=>{
         calendarEnabled.value=flags.calendar && path.startsWith("/app");
         coordinator.value=flags.administrator || flags.operations.includes("Book for Others");
         let requested = params.get("location");
-        if(entry==="assignments" && !requested) {
+        const lookUpAssignment=entry==="assignments" && !requested;
+        if(lookUpAssignment) {
             await refreshAssignments();
             requested=assignments.value.find(item=>permitted.some((p:any)=>p.id===item.location))?.location;
         }
@@ -885,8 +897,10 @@ onMounted(async()=>{
             const info=await call("dinext_booking.integrations.assets.asset_context",{asset:assetId});
             if(info){location.value=info.location;originLabel.value=info.label;initialResource=info.resource;}
         }
+        if(disposed) return;
         initializing=false;
-        await reloadTab();
+        if(lookUpAssignment) await Promise.all([refreshRecords(),reload()]);
+        else await reloadTab();
     });
     if(disposed) return;
     if(initializing) {

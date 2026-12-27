@@ -86,7 +86,7 @@ it("AT-14 lets a colleague reserve an assigned resource during its owner's relea
 
 it("AT-15 presents a time-limited waiting-list offer after an unattended reservation", () => {
     seed("no_show").then(() => {
-        const queue = () => cy.contains(".dn-record", data.label);
+        const queue = () => cy.contains('[data-cy="booking-queue"] .dn-record', data.label);
         const offset = minutes => new Date(Date.parse(data.slot.starts_at) + minutes * 60000)
             .toISOString().replace(".000Z", "Z");
         cy.login(data.restricted, data.password);
