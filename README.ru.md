@@ -1,4 +1,24 @@
-[English version](README.md)
+[English](README.md)
+
+<!-- dinext-presentation:start -->
+<p align="center">
+  <a href="https://dinext.ru"><img src="https://raw.githubusercontent.com/Dinext-pro/dinext-common/main/docs/assets/readme/dinext-logo.png" alt="Dinext" width="128"></a>
+</p>
+<h1 align="center">Dinext Booking</h1>
+
+<hr>
+
+<p align="center">Бронируйте рабочие места, переговорные, парковки и переносное оборудование в общем каталоге и на карте.</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Dinext-pro/dinext-common/main/docs/assets/readme/overview.png" alt="Рабочее пространство платформы Dinext" width="960">
+</p>
+<p align="center"><sub>Рабочее пространство платформы Dinext.</sub></p>
+
+<p align="center">
+  <a href="https://dinext.ru">Сайт</a> · <a href="https://docs.dinext.ru">Документация</a>
+</p>
+<!-- dinext-presentation:end -->
 
 # Dinext Booking
 

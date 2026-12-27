@@ -1,4 +1,24 @@
-[Русская версия](README.ru.md)
+[Русский](README.ru.md)
+
+<!-- dinext-presentation:start -->
+<p align="center">
+  <a href="https://dinext.pro"><img src="https://raw.githubusercontent.com/Dinext-pro/dinext-common/main/docs/assets/readme/dinext-logo.png" alt="Dinext" width="128"></a>
+</p>
+<h1 align="center">Dinext Booking</h1>
+
+<hr>
+
+<p align="center">Reserve workspaces, meeting rooms, parking spaces and portable equipment from a shared catalog and map.</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Dinext-pro/dinext-common/main/docs/assets/readme/overview.png" alt="Dinext platform workspace overview" width="960">
+</p>
+<p align="center"><sub>Dinext platform workspace overview.</sub></p>
+
+<p align="center">
+  <a href="https://dinext.pro">Website</a> · <a href="https://docs.dinext.ru">Documentation</a>
+</p>
+<!-- dinext-presentation:end -->
 
 # Dinext Booking
 
