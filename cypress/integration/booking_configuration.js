@@ -156,7 +156,7 @@ it("DESK-08 renders four native charts with booking and resource counts", () => 
     cy.viewport(1440, 1360);
     openDesk(users.editor);
     cy.get(`${ANALYTICS} [data-kind="chart"]`, {timeout: 60000}).should("have.length", 4).each(chart => {
-        cy.wrap(chart).scrollIntoView().find(".frappe-chart svg", {timeout: 60000}).should("be.visible");
+        cy.wrap(chart).scrollIntoView().find("svg.frappe-chart", {timeout: 60000}).should("be.visible");
     });
     analytics("Booking Location").its("body.message.result").should(rows => {
         expect(rows.find(row => row.group === users.location)?.count).to.equal(1);
