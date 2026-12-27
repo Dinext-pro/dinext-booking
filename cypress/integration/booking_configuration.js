@@ -2,6 +2,8 @@ const CONFIGURATION = "/app/booking-configuration";
 const CARD = ".dinext-workspace-hub__card";
 const TITLE = ".dinext-workspace-hub__card-title";
 const DESCRIPTION = ".dinext-workspace-hub__card-description";
+const ANALYTICS = '[data-widget-id="section-booking-analytics"]';
+const REPORT_API = "/api/method/frappe.desk.query_report.run";
 const fixtureOptions = {log: false, timeout: Math.max(100000, Cypress.config("taskTimeout"))};
 let users;
 
@@ -79,6 +81,11 @@ it("DESK-05 displays Russian descriptions beside the links", () => {
     });
     card("Локации").find(DESCRIPTION).should("contain.text", "видимость имён и аватаров");
     card("Редактор планов").find(DESCRIPTION).should("contain.text", "опубликуйте карту");
+    cy.get(ANALYTICS).should("contain.text", "Аналитика бронирований")
+        .and("contain.text", "Брони по дням")
+        .and("contain.text", "Брони по статусам")
+        .and("contain.text", "Брони по локациям")
+        .and("contain.text", "Ресурсы по типам");
 });
 
 it("DESK-06 only describes destinations available to a map editor", () => {
@@ -131,4 +138,38 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         expect(select.find("option:selected").text()).to.equal("Бронировать");
     });
     cy.window().then(win => win.frappe.ui.form.close_grid_form());
+});
+
+function analytics(groupBy, failOnStatusCode = true) {
+    return cy.request({
+        url: REPORT_API,
+        qs: {
+            report_name: "Booking Analytics",
+            filters: JSON.stringify({group_by: groupBy}),
+            ignore_prepared_report: 1,
+        },
+        failOnStatusCode,
+    });
+}
+
+it("DESK-08 renders four native charts with booking and resource counts", () => {
+    cy.viewport(1440, 1360);
+    openDesk(users.editor);
+    cy.get(`${ANALYTICS} [data-kind="chart"]`, {timeout: 60000}).should("have.length", 4).each(chart => {
+        cy.wrap(chart).scrollIntoView().find("svg.frappe-chart", {timeout: 60000}).should("be.visible");
+    });
+    analytics("Booking Location").its("body.message.result").should(rows => {
+        expect(rows.find(row => row.group === users.location)?.count).to.equal(1);
+    });
+    analytics("Resource Type").its("body.message.result").should(rows => {
+        expect(rows.find(row => row.group === users.category)?.count).to.equal(1);
+    });
+});
+
+it("DESK-09 keeps the analytics and its report unavailable to a map-only user", () => {
+    openDesk(users.restricted);
+    card("Booking Plan Editor").should("be.visible");
+    cy.get(ANALYTICS).should("not.exist");
+    cy.get('.dinext-dashboard [data-kind="chart"]').should("not.exist");
+    analytics("Booking Location", false).its("status").should("eq", 403);
 });

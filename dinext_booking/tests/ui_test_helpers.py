@@ -87,7 +87,19 @@ def _configuration_fixture():
     for user in users.values():
         update_password(user.name, secret)
     grant(users["restricted"].name, location.name, "View", "Edit Map")
-    return {"location": location.name, "resource": resource.name, "password": secret,
+    start = make_calendar_slot()[0] - timedelta(days=3)
+    with (patch("dinext_booking.reservations.now", return_value=start - timedelta(hours=1)),
+          patch("dinext_booking.notifications.channels", return_value=[])):
+        try:
+            frappe.set_user(users["editor"].name)
+            reservations.create(
+                request(resource.name, start=start, end=start + timedelta(hours=1)),
+                frappe.generate_hash(length=22),
+            )
+        finally:
+            frappe.set_user("Administrator")
+    category = frappe.db.get_value("DN Resource Type", resource.resource_type, "display_name")
+    return {"location": location.name, "resource": resource.name, "category": category, "password": secret,
             **{key: user.name for key, user in users.items()}}
 
 

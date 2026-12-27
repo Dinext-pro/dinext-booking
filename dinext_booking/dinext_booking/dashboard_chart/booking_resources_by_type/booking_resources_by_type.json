@@ -1,0 +1,19 @@
+{
+  "doctype": "Dashboard Chart",
+  "name": "Booking Resources by Type",
+  "chart_name": "Booking Resources by Type",
+  "chart_type": "Report",
+  "type": "Bar",
+  "module": "Dinext Booking",
+  "report_name": "Booking Analytics",
+  "filters_json": "{\"group_by\":\"Resource Type\"}",
+  "is_public": 1,
+  "is_standard": 1,
+  "use_report_chart": 1,
+  "timeseries": 0,
+  "time_interval": "Daily",
+  "timespan": "Last Month",
+  "roles": [],
+  "y_axis": [],
+  "custom_options": "{\"disableEntryAnimation\":true,\"animate\":false}"
+}

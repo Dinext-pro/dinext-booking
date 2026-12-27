@@ -1,0 +1,3 @@
+[data-widget-id="section-booking-analytics"] .chart-container {
+    --charts-legend-value: var(--charts-label-color);
+}
