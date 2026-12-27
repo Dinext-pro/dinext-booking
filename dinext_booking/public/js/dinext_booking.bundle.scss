@@ -193,11 +193,11 @@
     pointer-events: none;
     > div {
       height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
-      color: var(--dn-text); font-weight: 600; line-height: 1.07; padding-inline: .15em;
+      color: var(--dn-text); font-weight: 600; line-height: 1.07;
     }
     span {
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-      border-radius: .25em; padding: .15em .25em;
+      border-radius: .25em; padding: .125em .15em; letter-spacing: -.01em;
       background: color-mix(in srgb, var(--dn-bg) 90%, transparent);
     }
   }

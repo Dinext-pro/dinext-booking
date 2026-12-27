@@ -555,7 +555,10 @@ it("PERSONAL-03 displays the beneficiary on the plan only to an eligible viewer"
     cy.viewport(375, 812);
     view("Map");
     cy.get(".dn-map .dn-avatars .dn-face").should(([face]) => {
-        expect(face.getBoundingClientRect().width).to.be.within(18, 29);
+        const avatar = face.getBoundingClientRect();
+        const label = face.closest(".dn-shape").querySelector("text").getBoundingClientRect();
+        expect(avatar.width).to.be.within(18, 29);
+        expect(avatar.bottom).to.be.at.most(label.top + 1);
     });
     chooseSlot(10);
     cy.get(".dn-map .dn-avatars").should("not.exist");

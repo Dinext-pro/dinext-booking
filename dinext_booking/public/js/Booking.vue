@@ -101,7 +101,7 @@
               <foreignObject v-else-if="s.label && s.shape==='rectangle' && !s.rotation"
                 :x="s.x-s.width/2" :y="s.y-s.height/2" :width="s.width" :height="s.height"
                 class="dn-shape-label" aria-hidden="true">
-                <div :style="{fontSize:Math.min(12/mapScale,s.height/2.25)+'px'}">
+                <div :style="{fontSize:Math.min(12/mapScale,s.height/2.5,Math.max(10/mapScale,s.width/8))+'px'}">
                   <span>{{ mapLabel(s.label, s.width * mapScale) }}</span>
                 </div>
               </foreignObject>
@@ -475,10 +475,14 @@ function markerTransform(shape:any, pin:boolean){
     const half=shape.shape==="rectangle" ? shape.height/2 : 12;
     const size=pin ? 9 : 14;
     const factor=Math.min(1, Math.max(.68, half*scale/26)) / scale;
-    const x=shape.x+(pin && shape.shape==="rectangle" ? shape.width/2 : 0);
-    const y=shape.y+(pin && shape.shape!=="rectangle" ? half : -half);
+    // Reserve space for the count on the right and the line of text below small markers.
+    const extra=!pin && byId.value.get(shape.resource)?.avatars?.length>1 ? 20 : 0;
+    const shift=extra*(assignedIds.value.has(shape.resource) ? 0.8 : 0.5);
+    const x=shape.x+(pin && shape.shape==="rectangle" ? shape.width/2 : -shift*factor);
+    const offset=Math.max(half, size*factor+7/scale);
+    const y=shape.y+(pin && shape.shape!=="rectangle" ? offset : -offset);
     const clamp=(center:number,limit:number)=>Math.max(size*factor, Math.min(center, limit-size*factor));
-    return "translate("+clamp(x,plan.value.width)+" "+clamp(y,plan.value.height)+") scale("+factor+")";
+    return "translate("+clamp(x,plan.value.width-extra*factor)+" "+clamp(y,plan.value.height)+") scale("+factor+")";
 }
 function featureText(record:any){
     const value=record.value;
