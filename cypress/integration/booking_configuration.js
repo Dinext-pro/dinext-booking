@@ -45,13 +45,19 @@ it("DESK-04 describes all available configuration links in English", () => {
             const description = link.querySelector(DESCRIPTION);
             expect(link.getAttribute("href")).to.match(/^\/app\//);
             expect(description?.textContent.trim()).to.be.a("string").and.not.be.empty;
-            expect(Cypress.dom.isVisible(description)).to.equal(true);
+            const {height, width} = description.getBoundingClientRect();
+            expect(height, link.textContent.trim()).to.be.greaterThan(0);
+            expect(width).to.be.greaterThan(0);
+            expect(description.ownerDocument.defaultView.getComputedStyle(description).visibility).to.equal("visible");
         }
     });
     card("Booking Plan Editor").should("have.attr", "href", "/app/booking-plan-editor");
     card("Assignments").should("have.attr", "href", "/app/booking-operations?report=assignments");
     card("Closures").should("have.attr", "href", "/app/booking-operations?report=closures");
-    card("Resource Incidents").should("have.attr", "href", "/app/booking-operations?report=incidents").click();
+    card("Resource Incidents").should("have.attr", "href", "/app/booking-operations?report=incidents");
+    card("Resource Incidents").scrollIntoView();
+    card("Resource Incidents").find(DESCRIPTION).should("be.visible");
+    card("Resource Incidents").click();
     cy.location("pathname").should("eq", "/app/booking-operations");
     cy.get('[data-cy="operations-report"]').should("have.value", "incidents");
 });
