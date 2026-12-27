@@ -33,6 +33,8 @@ def _test_context():
 @whitelist_for_tests(methods=["POST"])
 def seed(browser=0):
     _test_context()
+    if browser == "configuration":
+        return _configuration_fixture()
     building = make_location(group=True) if browser == "views" else None
     site = make_location(parent=building.location if building else None)
     secret = secrets.token_urlsafe(24)
@@ -70,6 +72,23 @@ def seed(browser=0):
         "unmapped_label": extra.display_name if extra else None,
         **more,
     }
+
+
+def _configuration_fixture():
+    location = make_location()
+    resource = make_resource(location.name)
+    desk_roles = ["Dinext_User"] if frappe.db.exists("Role", "Dinext_User") else []
+    users = {
+        "editor": make_user("Booking Administrator", *desk_roles, lang="en"),
+        "portal": make_user("Booking Administrator", *desk_roles, lang="ru"),
+        "restricted": make_user("Booking Map Editor", *desk_roles, lang="en"),
+    }
+    secret = secrets.token_urlsafe(24)
+    for user in users.values():
+        update_password(user.name, secret)
+    grant(users["restricted"].name, location.name, "View", "Edit Map")
+    return {"location": location.name, "resource": resource.name, "password": secret,
+            **{key: user.name for key, user in users.items()}}
 
 
 def _publish_fixture(location, resources):
