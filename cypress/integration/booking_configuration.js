@@ -31,6 +31,7 @@ it("DESK-03 keeps Booking Configuration under Settings for an administrator", ()
 });
 
 it("DESK-04 describes all available configuration links in English", () => {
+    cy.viewport(1440, 1600);
     cy.login(users.editor, users.password);
     cy.visit(CONFIGURATION);
     const labels = [
@@ -55,7 +56,6 @@ it("DESK-04 describes all available configuration links in English", () => {
     card("Assignments").should("have.attr", "href", "/app/booking-operations?report=assignments");
     card("Closures").should("have.attr", "href", "/app/booking-operations?report=closures");
     card("Resource Incidents").should("have.attr", "href", "/app/booking-operations?report=incidents");
-    card("Resource Incidents").scrollIntoView();
     card("Resource Incidents").find(DESCRIPTION).should("be.visible");
     card("Resource Incidents").click();
     cy.location("pathname").should("eq", "/app/booking-operations");
