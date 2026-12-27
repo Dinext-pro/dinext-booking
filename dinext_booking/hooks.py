@@ -10,6 +10,7 @@ before_install = "dinext_booking.install.before_install"
 after_install = "dinext_booking.install.after_install"
 after_migrate = ["dinext_booking.install.ensure_indexes", "dinext_booking.approvals.install_workflow"]
 app_include_js = ["/assets/dinext_booking/js/desk_routes.js"]
+app_include_css = ["/assets/dinext_booking/css/booking_dashboard.css"]
 dinext_settings_workspace_children = ["Booking Configuration"]
 add_to_apps_screen = [
     {

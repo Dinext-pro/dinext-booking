@@ -27,7 +27,7 @@ def execute(filters=None):
     counts = booking_analytics(Access(actor()), group, filters.from_date, filters.to_date) if settings().enabled else {}
     if group == "Day":
         rows = [{"group": day, "count": count} for day, count in counts.items()]
-        labels = [formatdate(day, "dd MMM") for day in counts]
+        labels = [formatdate(day, "dd.MM") for day in counts]
     else:
         rows = [{"group": group_name(group, key), "count": count} for key, count in counts.items()]
         rows.sort(key=lambda row: (-row["count"], row["group"].casefold()))

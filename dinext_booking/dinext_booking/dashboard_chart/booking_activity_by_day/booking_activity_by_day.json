@@ -15,5 +15,5 @@
   "timespan": "Last Month",
   "roles": [],
   "y_axis": [],
-  "custom_options": "{\"axisOptions\":{\"xIsSeries\":1,\"shortenYAxisNumbers\":1}}"
+  "custom_options": "{\"axisOptions\":{\"xIsSeries\":1,\"seriesLabelSpaceRatio\":0.32,\"shortenYAxisNumbers\":1}}"
 }
