@@ -42,3 +42,58 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+@media (max-width: 768px) {
+    /* The two permissions columns fit together on a phone. Frappe restores
+       a fixed grid width inline when the user closes the row editor. */
+    [id="page-DN Booking Settings"] [data-fieldname="role_actions"] .form-grid {
+        min-width: 0 !important;
+    }
+
+    [id="page-DN Booking Settings"] [data-fieldname="role_actions"] .data-row {
+        flex-wrap: nowrap;
+        --grid-padding: 8px 4px;
+    }
+
+    [id="page-DN Booking Settings"] [data-fieldname="role_actions"] .data-row > .col {
+        min-width: 0;
+        flex: 0 0 28px;
+    }
+
+    [id="page-DN Booking Settings"] [data-fieldname="role_actions"] .data-row > .grid-static-col:not(:last-child) {
+        flex: 1 1 0;
+        max-width: none;
+        height: auto;
+        min-height: 38px;
+    }
+
+    [id="page-DN Booking Settings"] [data-fieldname="role_actions"] .static-area {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    [id="page-DN Booking Settings"] .timeline-content {
+        overflow-wrap: anywhere;
+    }
+
+    [id="page-DN Booking Settings"] .comment-btn-container {
+        flex-wrap: wrap;
+        gap: var(--margin-sm);
+    }
+
+    [id="page-DN Booking Settings"] .comment-btn-container > .form-inline {
+        flex: 1 0 min(18rem, 100%);
+        min-width: 0;
+    }
+
+    [id="page-DN Booking Settings"] .comment-select-group .select-input {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 575px) {
+    [id="page-DN Booking Settings"] [data-fieldname="role_actions"] .data-row .row-index {
+        display: none;
+    }
+}

@@ -142,9 +142,42 @@ it("DESK-06 only describes destinations available to a map editor", () => {
 });
 
 it("DESK-07 shows role actions and translated help in Booking Settings", () => {
+    cy.viewport(1440, 1000);
+    cy.intercept({
+        method: "GET",
+        pathname: "/api/method/dinext_booking.install.location_defaults",
+    }).as("bookingLocationDefaults");
     openDesk(users.portal, "/app/dn-booking-settings");
-    const form = ".page-container:visible .form-layout";
+    const settingsPage = '[id="page-DN Booking Settings"]:visible';
+    const form = `${settingsPage} .form-layout`;
     const grid = `${form} [data-fieldname="role_actions"]`;
+
+    cy.window().should(win => {
+        expect(win.cur_frm?.doctype).to.equal("DN Booking Settings");
+        expect(win.cur_frm.doc.default_policy).to.be.a("string").and.not.be.empty;
+    });
+    // Open the dialog before editing the grid. Closing a row can refresh the page toolbar.
+    cy.contains(`${settingsPage} .custom-actions button`, /^\s*Настроить локацию\s*$/)
+        .should("be.visible").click({scrollBehavior: false});
+    cy.wait("@bookingLocationDefaults").then(({response}) => {
+        expect(response?.statusCode).to.equal(200);
+        const defaults = response.body.message;
+        expect(defaults.location_type).to.be.a("string").and.not.be.empty;
+        expect(defaults.resource_type).to.be.a("string").and.not.be.empty;
+        cy.get(".modal:visible").should("contain.text", "Первый ресурс").within(() => {
+            cy.get('[data-fieldname="location_type"] input').first().should("be.visible");
+            cy.get('[data-fieldname="resource_type"] input').first().should("be.visible");
+            cy.get('[data-fieldname="allow_booking_users"] input').should("not.be.checked");
+            cy.get(".modal-footer .btn-primary").should("contain.text", "Создать и открыть ресурс");
+        });
+        cy.window().should(win => {
+            expect(win.cur_dialog?.get_value("location_type")).to.equal(defaults.location_type);
+            expect(win.cur_dialog?.get_value("resource_type")).to.equal(defaults.resource_type);
+        });
+    });
+    cy.window().then(win => win.cur_dialog.hide());
+    cy.get(".modal:visible").should("not.exist");
+
     cy.get(`${grid} .grid-heading-row`).within(() => {
         cy.get('[data-fieldname="role"]').should("be.visible");
         cy.get('[data-fieldname="operation"]').should("be.visible");
@@ -168,6 +201,7 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         });
     cy.get(`${grid} .grid-description`).should("contain.text", "какие действия доступны каждой роли");
 
+    cy.get(`${grid} .grid-body [data-fieldname="role"]`).should("contain.text", "Пользователь бронирования");
     const actions = `${grid} .grid-body [data-fieldname="operation"]`;
     cy.contains(actions, /^\s*Просматривать\s*$/).should("be.visible");
     cy.contains(actions, /^\s*Бронировать\s*$/).closest(".grid-row").find(".btn-open-row").click();
@@ -178,6 +212,16 @@ it("DESK-07 shows role actions and translated help in Booking Settings", () => {
         expect(select.find("option:selected").text()).to.equal("Бронировать");
     });
     cy.window().then(win => win.frappe.ui.form.close_grid_form());
+    cy.viewport(390, 844);
+    cy.get(`${grid} .grid-body .grid-row`).first().should(row => {
+        const role = row.find('[data-fieldname="role"]')[0].getBoundingClientRect();
+        const operation = row.find('[data-fieldname="operation"]')[0].getBoundingClientRect();
+        const edit = row.find(".btn-open-row")[0].getBoundingClientRect();
+        expect(role.width).to.be.greaterThan(0);
+        expect(operation.left).to.be.at.least(role.right - 1);
+        expect(operation.width).to.be.greaterThan(0);
+        expect(edit.right).to.be.at.most(390);
+    });
 });
 
 function analytics(groupBy, failOnStatusCode = true) {

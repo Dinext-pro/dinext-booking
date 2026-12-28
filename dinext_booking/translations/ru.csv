@@ -834,3 +834,48 @@ Group By,Группировка
 Day,День
 Choose a valid booking analytics grouping.,Выберите допустимую группировку в отчёте по бронированиям.,Dinext Booking
 Unknown,Неизвестно,Dinext Booking
+Basic Dinext Profile,Базовый профиль Dinext,Dinext Booking
+Dinext Booking User,Пользователь бронирования Dinext,Dinext Booking
+Office,Офис,Dinext Booking
+Floor,Этаж,Dinext Booking
+Parking Area,Парковка,Dinext Booking
+External monitor,Внешний монитор,Dinext Booking
+Docking station,Док-станция,Dinext Booking
+Height-adjustable desk,Стол с регулировкой высоты,Dinext Booking
+Video conferencing,Видеосвязь,Dinext Booking
+Display screen,Экран,Dinext Booking
+Whiteboard,Маркерная доска,Dinext Booking
+EV charging,Зарядка для электромобиля,Dinext Booking
+Covered parking,Крытая парковка,Dinext Booking
+HDMI input,Вход HDMI,Dinext Booking
+Battery powered,Работа от аккумулятора,Dinext Booking
+Desk Policy,Правила для рабочих мест,Dinext Booking
+Meeting Room Policy,Правила для переговорных,Dinext Booking
+Parking Space Policy,Правила для парковочных мест,Dinext Booking
+Portable Equipment Policy,Правила для переносного оборудования,Dinext Booking
+Only a booking administrator can set up a location.,Настроить локацию может только администратор бронирования.
+You cannot use the selected record.,У вас нет доступа к выбранной записи.
+Choose an enabled type.,Выберите активный тип.
+This location is already configured for booking.,Эта локация уже настроена для бронирования.
+This resource code is already in use.,Этот код ресурса уже используется.
+Set up a location,Настроить локацию
+First resource,Первый ресурс
+Leave blank to use the resource code.,Оставьте поле пустым для использования кода ресурса.
+Allow the Booking User role to view and book resources at this location only,Разрешить роли «Пользователь бронирования» просмотр и бронирование только в этой локации
+Create and open resource,Создать и открыть ресурс
+Ask the system administrator for permission to select ERPNext companies.,Запросите у системного администратора право выбора компаний ERPNext.
+Ask the system administrator for permission to select ERPNext locations.,Запросите у системного администратора право выбора локаций ERPNext.
+Desk,Рабочее место,Dinext Booking resource types
+External monitor,Внешний монитор,Dinext Booking characteristics
+Docking station,Док-станция,Dinext Booking characteristics
+Height-adjustable desk,Стол с регулировкой высоты,Dinext Booking characteristics
+Meeting Room,Переговорная,Dinext Booking resource types
+Video conferencing,Видеосвязь,Dinext Booking characteristics
+Display screen,Экран,Dinext Booking characteristics
+Whiteboard,Маркерная доска,Dinext Booking characteristics
+Parking Space,Парковочное место,Dinext Booking resource types
+EV charging,Зарядка для электромобиля,Dinext Booking characteristics
+Covered parking,Крытая парковка,Dinext Booking characteristics
+Portable Equipment,Переносное оборудование,Dinext Booking resource types
+HDMI input,Вход HDMI,Dinext Booking characteristics
+Battery powered,Работа от аккумулятора,Dinext Booking characteristics

@@ -2,3 +2,4 @@
 
 [post_model_sync]
 dinext_booking.patches.consolidate_workspaces
+dinext_booking.patches.install_booking_defaults

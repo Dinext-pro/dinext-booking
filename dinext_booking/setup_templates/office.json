@@ -1,4 +1,12 @@
 {
+  "base_policy": "Basic Dinext Profile",
+  "role_profile": "Dinext Booking User",
+  "location_types": [
+    "Office",
+    "Floor",
+    "Zone",
+    "Parking Area"
+  ],
   "types": [
     {
       "label": "Desk",
@@ -21,7 +29,13 @@
         "no_parallel_key": "desk",
         "late_minutes": 30,
         "requires_check_in": true
-      }
+      },
+      "policy_label": "Desk Policy",
+      "features": [
+        "External monitor",
+        "Docking station",
+        "Height-adjustable desk"
+      ]
     },
     {
       "label": "Meeting Room",
@@ -41,7 +55,13 @@
         "max_minutes": 480,
         "buffer_after": 15,
         "requires_check_in": true
-      }
+      },
+      "policy_label": "Meeting Room Policy",
+      "features": [
+        "Video conferencing",
+        "Display screen",
+        "Whiteboard"
+      ]
     },
     {
       "label": "Parking Space",
@@ -60,7 +80,12 @@
         "advance_days": 30,
         "late_minutes": 30,
         "no_parallel_key": "parking"
-      }
+      },
+      "policy_label": "Parking Space Policy",
+      "features": [
+        "EV charging",
+        "Covered parking"
+      ]
     },
     {
       "label": "Portable Equipment",
@@ -83,7 +108,12 @@
         "buffer_before": 15,
         "buffer_after": 15,
         "allow_cross_day": true
-      }
+      },
+      "policy_label": "Portable Equipment Policy",
+      "features": [
+        "HDMI input",
+        "Battery powered"
+      ]
     }
   ]
 }
