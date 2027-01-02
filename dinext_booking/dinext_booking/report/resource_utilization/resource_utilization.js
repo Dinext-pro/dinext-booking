@@ -2,7 +2,7 @@ frappe.query_reports["Resource Utilization"] = {
     filters: [
         {
             fieldname: "location", label: __("Location"), fieldtype: "Link", options: "DN Booking Location",
-            reqd: 1, only_select: 1, ignore_link_validation: 1,
+            only_select: 1, ignore_link_validation: 1,
             get_query: () => ({
                 query: "dinext_booking.api.v1.choices.locations", filters: {kind: "usage"}
             }),

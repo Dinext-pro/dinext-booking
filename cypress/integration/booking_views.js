@@ -307,6 +307,9 @@ it("VIEW-10 limits plotted shapes and exported CSV to report-authorized resource
     });
     cy.contains("button", "Download CSV").click();
     cy.get("@download").should("have.been.calledOnce");
+    cy.get("@csv").its("firstCall.args.0").then(blob => blob.arrayBuffer()).should(buffer => {
+        expect(Array.from(new Uint8Array(buffer).slice(0, 3))).to.deep.equal([0xef, 0xbb, 0xbf]);
+    });
     cy.get("@csv").its("firstCall.args.0").then(blob => blob.text()).should(content => {
         expect(content).to.include("Planned Utilization").and.to.include(data.label);
         expect(content).not.to.include(data.report_denied_label).and.not.to.include(data.hidden_label);

@@ -58,6 +58,7 @@ class BookingOperations {
         this.status = $('<div class="text-muted" role="status" aria-live="polite"></div>').appendTo(this.body);
         this.map = $("<div></div>").appendTo(this.body);
         this.tableHost = $('<div class="dn-operating"></div>').appendTo(this.body);
+        page.page_form.addClass("align-items-end");
         this.tableHost.on("click", "[data-booking-action]", event => {
             const row = this.rows[Number(event.currentTarget.dataset.row)];
             const action = event.currentTarget.dataset.bookingAction;
@@ -89,6 +90,12 @@ class BookingOperations {
     addField(df) {
         const field = this.page.add_field(df);
         field.$input.attr({"data-cy": "operations-" + df.fieldname, "aria-label": df.label});
+        if (df.fieldtype === "Date") {
+            const id = "booking-operations-" + df.fieldname;
+            field.$input.attr("id", id);
+            $('<label class="control-label small text-muted"></label>')
+                .attr("for", id).text(df.label).prependTo(field.$wrapper);
+        }
         return field;
     }
 
@@ -174,10 +181,10 @@ class BookingOperations {
     columns() {
         if (this.kind === "usage") {
             return [
-                {key: "label", name: __("Resource"), width: 235},
+                {key: "label", name: __("Resource"), width: 260},
                 {key: "capacity", name: __("Capacity in Minutes"), width: 175},
-                {key: "planned_percent", name: __("Planned Utilization"), width: 155, display: percent},
-                {key: "recorded_percent", name: __("Recorded Utilization"), width: 155, display: percent},
+                {key: "planned_percent", name: __("Planned Utilization"), width: 185, display: percent},
+                {key: "recorded_percent", name: __("Recorded Utilization"), width: 185, display: percent},
             ];
         }
         const localTime = (value, row) => formatTime(value, row.timezone || frappe.sys_defaults.time_zone);
@@ -218,9 +225,15 @@ class BookingOperations {
             const text = String(value ?? "");
             return escape(/^[=+@\-\t\r]/.test(text) ? "'" + text : text);
         };
-        frappe.tools.downloadify([columns.map(column => csvCell(column.name)), ...this.rows.map(row => columns.map(
+        const content = frappe.tools.to_csv([columns.map(column => csvCell(column.name)), ...this.rows.map(row => columns.map(
             ({key}) => csvCell(key === "status" ? __(row[key]) : row[key])
-        ))], null, "bookings");
+        ))]);
+        const url = URL.createObjectURL(new Blob(["\uFEFF", content], {type: "text/csv;charset=utf-8"}));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "bookings.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     async equipment(action, item) {
