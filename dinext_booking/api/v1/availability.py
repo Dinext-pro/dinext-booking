@@ -61,6 +61,10 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
                             max(right for _, right in intervals.values()), location_scope=location_scopes)
     categories = {name: project_resource_type(name) for name in {r.resource_type for r in resources}}
     bookable = scope.permitted_resources("Book", resources)
+    group_bookable = scope.permitted_resources("Book for Others", [
+        resource for resource in resources if policies[resource.name]["allow_group"]
+        and "Group Booking" in categories[resource.resource_type]["capabilities"]
+    ])
     occupant_resources = scope.permitted_resources("View Occupants", resources)
     occupant_places = {r.booking_location for r in resources if r.name in occupant_resources}
     occupant_places = {place for place in occupant_places if scope.in_occupant_scope(place)}
@@ -90,7 +94,7 @@ def get(location: str, starts_at: str, ends_at: str, resource_type: str | None =
                       p.busy_from > left or p.busy_until < right for p in position
                   ) else STATES_BY_REASON.get(reason, "unavailable"))
         data = project_resource(r, scope, category=categories[r.resource_type], can_book=r.name in bookable)
-        data.update(state=status, reason=reason,
+        data.update(state=status, reason=reason, can_book_for_others=r.name in group_bookable,
                     can_waitlist=bool(r.name in bookable and status in {"busy", "held", "partial"}
                                       and "Waitlist" in data["capabilities"] and policy["waitlist_enabled"]
                                       and start > occupancy.clock))

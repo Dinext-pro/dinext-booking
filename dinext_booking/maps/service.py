@@ -51,7 +51,7 @@ def plan_projection(doc, scope, *, editor=False):
         ):
             continue
         output.append(_project(shape))
-    return {
+    result = {
         "id": doc.name, "label": doc.display_name, "revision": doc.revision, "status": doc.status,
         "width": doc.width, "height": doc.height, "schema_version": doc.schema_version,
         "background": background_url(doc.name, editor) if doc.background_file else None,
@@ -59,6 +59,10 @@ def plan_projection(doc, scope, *, editor=False):
         "layers": [{"id": r.layer_key, "label": r.label, "order": r.sort_order, "visible": bool(r.visible)}
                    for r in doc.layers if r.layer_key not in hidden_layers],
     }
+    if editor:
+        result["can_publish"] = scope.can("Publish Map", doc.booking_location)
+        result["can_create_resources"] = scope.can("Manage Resources", doc.booking_location)
+    return result
 
 
 def published(scope, profile):

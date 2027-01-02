@@ -15,7 +15,7 @@
     },
     {
       "fieldname": "icon",
-      "fieldtype": "Data",
+      "fieldtype": "Icon",
       "label": "Icon"
     },
     {

@@ -1,0 +1,47 @@
+.dn-operations {
+  .dn-operating {
+    min-width: 0;
+  }
+
+  .dn-heatmap {
+    width: 100%;
+    height: min(45vh, 600px);
+    margin-bottom: var(--margin-md);
+    background: var(--control-bg);
+
+    g { fill: var(--orange-600); }
+  }
+}
+
+.dn-plan-editor {
+  display: grid;
+  grid-template-columns: minmax(9rem, 11rem) minmax(0, 1fr) minmax(11rem, 14rem);
+  align-items: start;
+  gap: var(--margin-sm);
+
+  &.dn-plan-readonly { grid-template-columns: minmax(0, 1fr) minmax(11rem, 14rem); }
+  &.dn-plan-empty { grid-template-columns: minmax(0, 20rem); }
+
+  .dn-editor-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--margin-xs);
+
+    .frappe-control { margin-bottom: 0; }
+    [aria-pressed="true"] { background: var(--control-bg-on-gray); }
+  }
+
+  .dn-position {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--margin-sm);
+  }
+
+  .dn-konva { overflow: auto; }
+  .dn-editor-canvas { min-width: 0; }
+}
+
+@media (max-width: 991px) {
+  .dn-plan-editor, .dn-plan-editor.dn-plan-readonly { grid-template-columns: minmax(0, 1fr); }
+}

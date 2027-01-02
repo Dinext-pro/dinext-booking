@@ -1,6 +1,5 @@
 import { createApp } from "vue";
 import Booking from "./Booking.vue";
-import Operations from "./Operations.vue";
 import {loadMessages,useClientMessages,usePortalToken} from "./client";
 
 async function mount(element, mode = "booking", page, isActive = () => true) {
@@ -12,7 +11,7 @@ async function mount(element, mode = "booking", page, isActive = () => true) {
         try { await loadMessages(); } catch { /* use the platform dictionary until the session is active */ }
     }
     if (!isActive()) return;
-    const app = createApp(mode === "operations" ? Operations : Booking, mode === "booking" ? {initial, page} : {});
+    const app = createApp(Booking, {initial, page});
     app.mount(element);
     return app;
 }

@@ -35,10 +35,9 @@ function resourceCard() {
 function openHandoverReport() {
     cy.login(data.editor, data.password);
     cy.visit("/app/booking-operations");
-    cy.get('[data-cy="operations-location"]').select(data.location);
     cy.get('[data-cy="operations-report"]').select("equipment");
-    cy.contains("label", "From Date").find("input").clear().type(data.report.starts_at.slice(0, 10));
-    cy.contains("label", "To Date").find("input").clear().type(data.report.ends_at.slice(0, 10));
+    cy.bookingLink('[data-cy="operations-location"]', data.location);
+    cy.bookingReportDates(data.report.starts_at.slice(0, 10), data.report.ends_at.slice(0, 10));
     cy.contains("button", /^Show report$/).click();
 }
 
@@ -127,11 +126,11 @@ it("AT-15 presents a time-limited waiting-list offer after an unattended reserva
 it("AT-16 shows overdue custody and refuses the next issue of the same equipment", () => {
     seed("overdue").then(() => {
         openHandoverReport();
-        cy.contains("tbody tr", "Overdue").should("contain", data.label);
-        cy.contains("tbody tr", "Confirmed").should("contain", data.label).contains("button", /^Issue$/).click();
-        cy.contains('[role="alert"]', "This item is not available for issue.").should("be.visible");
-        cy.contains("tbody tr", "Overdue").should("contain", data.label);
-        cy.contains("tbody tr", "Confirmed").should("contain", data.label);
+        cy.contains(".dn-operating .dt-row", "Overdue").should("contain", data.label);
+        cy.contains(".dn-operating .dt-row", "Confirmed").should("contain", data.label).contains("button", /^Issue$/).click();
+        cy.contains(".modal:visible", "This item is not available for issue.").should("be.visible");
+        cy.contains(".dn-operating .dt-row", "Overdue").should("contain", data.label);
+        cy.contains(".dn-operating .dt-row", "Confirmed").should("contain", data.label);
 
         cy.login(data.portal, data.password);
         cy.visit("/booking/equipment");
@@ -147,11 +146,11 @@ it("AT-16 shows overdue custody and refuses the next issue of the same equipment
 it("AT-17 returns one part of a bundle and preserves custody of the other equipment", () => {
     seed("partial_return").then(() => {
         openHandoverReport();
-        cy.contains("tbody tr", data.other_label).should("contain", "Issued");
-        cy.contains("tbody tr", data.label).should("contain", "Issued").contains("button", /^Return$/).click();
-        cy.contains('[role="status"]', "Equipment operation recorded.").should("be.visible");
-        cy.contains("tbody tr", data.label).should("not.exist");
-        cy.contains("tbody tr", data.other_label).should("contain", "Issued");
+        cy.contains(".dn-operating .dt-row", data.other_label).should("contain", "Issued");
+        cy.contains(".dn-operating .dt-row", data.label).should("contain", "Issued").contains("button", /^Return$/).click();
+        cy.contains(".desk-alert", "Equipment operation recorded.").should("be.visible");
+        cy.contains(".dn-operating .dt-row", data.label).should("not.exist");
+        cy.contains(".dn-operating .dt-row", data.other_label).should("contain", "Issued");
 
         cy.login(data.portal, data.password);
         cy.visit("/booking/equipment");

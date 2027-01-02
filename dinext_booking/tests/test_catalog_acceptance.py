@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -7,11 +8,13 @@ from frappe.tests.utils import FrappeTestCase
 
 from dinext_booking import reservations
 from dinext_booking.access import Access
-from dinext_booking.api.v1 import availability, bookings, equipment, reports, resources
+from dinext_booking.api.v1 import availability, bookings, choices, equipment, reports, resources
 from dinext_booking.catalog import allowed_locations
 from dinext_booking.core import insert, iso, json_value, stable_json
 from dinext_booking.maps import service
-from dinext_booking.tests.factories import code, grant, make_calendar_slot, make_location, make_resource, make_user, request
+from dinext_booking.tests.factories import (
+    code, grant, make_calendar_slot, make_location, make_policy, make_resource, make_user, request,
+)
 from dinext_booking.tests.integration_fixtures import make_project
 
 
@@ -36,6 +39,48 @@ class TestCatalogAcceptance(FrappeTestCase):
         self.assertEqual(availability.get(place, iso(self.start), iso(self.end))["resources"], [])
         self.assertIsNone(service.published(Access(self.reader.name), place))
         self.assertEqual(reports.summary(place, self.date, self.date), [])
+
+    def test_desk_report_choices_exclude_locations_and_types_outside_scope(self):
+        from frappe.desk.search import search_link
+
+        hidden = make_location()
+        grant(self.reader.name, hidden.name, "View")
+        allowed = make_resource(self.location.name)
+        denied = make_resource(self.location.name)
+        insert("DN Booking Grant", subject_type="User", subject=self.reader.name, operation="View Reports",
+               resource=denied.name, effect="Deny", enabled=1)
+        frappe.set_user(self.reader.name)
+        locations = search_link("DN Booking Location", "",
+                                query="dinext_booking.api.v1.choices.locations", filters={"kind": "usage"})
+        self.assertIn(self.location.name, {entry["value"] for entry in locations})
+        self.assertNotIn(hidden.name, {entry["value"] for entry in locations})
+        types = search_link("DN Resource Type", "", query="dinext_booking.api.v1.choices.resource_types",
+                            filters={"location": self.location.name})
+        self.assertEqual([entry["value"] for entry in types], [allowed.resource_type])
+
+    def test_desk_assignment_report_filters_the_period(self):
+        resource = make_resource(self.location.name)
+        selected = insert("DN Assignment", resource=resource.name, beneficiary=self.reader.name,
+                          valid_from=self.start, enabled=1)
+        insert("DN Assignment", resource=resource.name, beneficiary=self.reader.name,
+               valid_from=self.start - timedelta(days=3), valid_until=self.start - timedelta(days=2), enabled=1)
+        frappe.set_user(self.reader.name)
+        rows = reports.operating(self.location.name, self.date, self.date, "assignments")
+        self.assertEqual([(row["item"], row["label"], row["status"]) for row in rows],
+                         [(selected.name, resource.display_name, "Assigned")])
+
+    def test_recipients_follow_the_selected_resource_policy_and_grants(self):
+        coordinator = make_user("Booking Coordinator")
+        grant(coordinator.name, self.location.name, "View", "Book for Others")
+        denied = make_user("Booking User")
+        grant(denied.name, self.location.name, "View")
+        allowed_resource = make_resource(self.location.name, policy=make_policy(allow_group=True).name)
+        private_resource = make_resource(self.location.name, policy=make_policy(allow_group=False).name)
+        frappe.set_user(coordinator.name)
+        self.assertEqual([entry["id"] for entry in
+                          choices.booking_recipients(allowed_resource.name, self.reader.name)], [self.reader.name])
+        self.assertEqual(choices.booking_recipients(allowed_resource.name, denied.name), [])
+        self.assertEqual(choices.booking_recipients(private_resource.name, self.reader.name), [])
 
     def test_AT_13_booking_user_role_preserves_an_existing_website_account_type(self):
         visitor = make_user()

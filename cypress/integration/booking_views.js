@@ -4,6 +4,7 @@ const START = '[data-cy="booking-start"]';
 const END = '[data-cy="booking-end"]';
 const SHAPES = 'svg.dn-map [role="button"]';
 const LIST = ".dn-resource-list button";
+const REPORT_ROWS = ".dn-operating .dt-scrollable .dt-row";
 let data;
 
 const page = (route = "/booking", location = data.location) => cy.visit(route + "?location=" + encodeURIComponent(location));
@@ -36,8 +37,10 @@ function reserve(resource, hours, purpose, csrf) {
 
 function usage(label = "Show report") {
     cy.visit("/app/booking-operations");
-    cy.get('[data-cy="operations-location"]').select(data.location);
     cy.get('[data-cy="operations-report"]').select("usage");
+    cy.bookingLink('[data-cy="operations-location"]', data.location);
+    cy.get("#page-booking-operations .page-head .title-text").should("be.visible");
+    cy.get("#page-booking-operations .layout-main-section h1").should("not.exist");
     cy.contains("button", label).click();
 }
 
@@ -297,7 +300,7 @@ it("VIEW-10 limits plotted shapes and exported CSV to report-authorized resource
         expect(text.some(label => label.includes(data.report_denied_label))).to.equal(false);
         expect(text).to.have.length(5);
     });
-    cy.get(".dn-operating tbody").should("not.contain", data.report_denied_label);
+    cy.get(REPORT_ROWS).should("not.contain", data.report_denied_label);
     cy.window().then(win => {
         cy.spy(win.URL, "createObjectURL").as("csv");
         cy.stub(win.HTMLAnchorElement.prototype, "click").as("download");
@@ -308,9 +311,12 @@ it("VIEW-10 limits plotted shapes and exported CSV to report-authorized resource
         expect(content).to.include("Planned Utilization").and.to.include(data.label);
         expect(content).not.to.include(data.report_denied_label).and.not.to.include(data.hidden_label);
     });
-    cy.get('[data-cy="operations-location"]').select(data.building);
-    cy.contains("button", "Show report").click();
-    cy.get('[role="alert"]').should("be.visible");
+    cy.intercept("POST", "**/api/method/frappe.desk.search.search_link*").as("locationSearch");
+    cy.get('[data-cy="operations-location"]').clear().type(data.building);
+    cy.wait("@locationSearch").its("response.body.message").should(entries => {
+        expect(entries.map(entry => entry.value)).not.to.include(data.building);
+    });
+    cy.call(API + "reports.summary", reportFilters(data.building)).its("status").should("eq", 403);
     cy.contains("button", "Download CSV").should("not.exist");
     cy.get(".dn-heatmap").should("not.exist");
 });
@@ -326,9 +332,9 @@ it("CFG-02 exposes an administrator-configured lab resource in catalog, map, fil
     type().select(data.other_type);
     cy.get(SHAPES).should("have.length", 1).first().should("have.attr", "aria-label").and("include", data.other_label);
     usage();
-    cy.get('[data-cy="operations-type"]').select(data.other_type);
+    cy.bookingLink('[data-cy="operations-type"]', data.other_type);
     cy.contains("button", "Show report").click();
-    cy.get(".dn-operating tbody tr").should("have.length", 1).and("contain", data.other_label);
+    cy.get(REPORT_ROWS).should("have.length", 1).and("contain", data.other_label);
 });
 
 it("CFG-04 filters the map and utilization report by a second custom resource type", () => {
@@ -339,9 +345,9 @@ it("CFG-04 filters the map and utilization report by a second custom resource ty
     cy.get(SHAPES).should("have.length", 5);
     cy.get(SHAPES).first().should("have.attr", "aria-label").and("include", data.label);
     usage();
-    cy.get('[data-cy="operations-type"]').select(data.resource_type);
+    cy.bookingLink('[data-cy="operations-type"]', data.resource_type);
     cy.contains("button", "Show report").click();
-    cy.get(".dn-operating tbody tr").should("have.length", 4).and("not.contain", data.other_label);
+    cy.get(REPORT_ROWS).should("have.length", 4).and("not.contain", data.other_label);
     cy.get(".dn-heatmap title").should("have.length", 4);
 });
 
@@ -380,14 +386,14 @@ it("CFG-08 displays the effective values and the sources of building and resourc
 it("AT-23 shows 50% planned and 37.5% recorded utilization across ten configured resources", () => {
     cy.login(data.analyst, data.password);
     cy.visit("/app/booking-operations");
-    cy.get('[data-cy="operations-location"]').select(data.report_place);
     cy.get('[data-cy="operations-report"]').select("usage");
-    cy.contains("label", "From Date").find("input").clear().type(data.report_day);
-    cy.contains("label", "To Date").find("input").clear().type(data.report_day);
+    cy.bookingLink('[data-cy="operations-location"]', data.report_place);
+    cy.bookingReportDates(data.report_day);
     cy.contains("button", "Show report").click();
-    cy.get(".dn-operating tbody tr").should(rows => {
+    cy.get(REPORT_ROWS).should(rows => {
         expect(rows).to.have.length(10);
-        const entries = [...rows].map(row => [...row.querySelectorAll("td")].map(cell => cell.textContent.trim()));
+        const entries = [...rows].map(row => [...row.querySelectorAll(".dt-cell__content")].slice(1)
+            .map(cell => cell.textContent.trim()));
         expect(entries.filter(entry => entry.join(",") === "480,50%,37.5%")).to.have.length(8);
         expect(entries.filter(entry => entry.join(",") === "0,—,—")).to.have.length(2);
     });
@@ -414,7 +420,7 @@ it("I18N-06 keeps concurrent English and Russian sessions localized in portal, D
         page("/app/resource-booking");
         cy.contains(".page-head .title-text", heading).should("be.visible");
         usage(show);
-        cy.contains(".dn-operating th", capacity).should("be.visible");
+        cy.contains(".dn-operating .dt-cell--header", capacity).should("be.visible");
     }
     useLocale(data.analyst, "My Bookings", "Show report", "Capacity in Minutes", "You do not have access");
     cy.getCookie("sid", {log: false}).then(cookie => { expect(cookie).to.exist; cy.wrap(cookie.value, {log: false}).as("englishSid"); });
