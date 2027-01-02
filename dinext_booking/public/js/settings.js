@@ -1,7 +1,7 @@
 frappe.ui.form.on("DN Booking Settings", {
     setup(frm) {
         frm.get_field("raven_bot").df.get_query = () => ({
-            query: "dinext_booking.api.v1.choices.raven_bots", translate_values: false,
+            query: "dinext_booking.api.v1.choices.raven_bots",
         });
         const grid = frm.get_field("role_actions").grid;
         // Frappe translates Role links only for readers of the Role DocType.

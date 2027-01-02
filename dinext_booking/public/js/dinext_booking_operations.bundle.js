@@ -60,10 +60,9 @@ class BookingOperations {
         this.map = $("<div></div>").appendTo(this.body);
         this.tableHost = $('<div class="dn-operating"></div>').appendTo(this.body);
         page.page_form.addClass("align-items-end");
-        this.tableHost.on("click", "[data-booking-action]", event => {
+        this.tableHost.on("click", "[data-booking-actions]", event => {
             const row = this.rows[Number(event.currentTarget.dataset.row)];
-            const action = event.currentTarget.dataset.bookingAction;
-            if (row?.actions.includes(action)) this.equipment(action, row.item);
+            if (row?.actions.length) this.equipment(row);
         });
 
         this.report = this.addField({
@@ -208,10 +207,12 @@ class BookingOperations {
         const definitions = columns.map(column => ({name: column.name, width: column.width, format: escape}));
         if (this.kind === "equipment" && this.rows.some(row => row.actions.length)) {
             const available = actions();
-            definitions.push({name: __("Actions"), width: 310, sortable: false, focusable: false, format: index =>
-                this.rows[index].actions.map(action =>
-                    `<button type="button" class="btn btn-default btn-xs mr-1" data-booking-action="${action}" data-row="${index}">${escape(available[action].label)}</button>`
-                ).join("")});
+            definitions.push({name: __("Actions"), width: 125, sortable: false, focusable: false, format: index => {
+                const permitted = this.rows[index].actions;
+                if (!permitted.length) return "";
+                const label = permitted.length === 1 ? available[permitted[0]].label : __("Actions");
+                return `<button type="button" class="btn btn-default btn-xs" data-booking-actions data-row="${index}">${escape(label)}</button>`;
+            }});
             data.forEach((row, index) => row.push(index));
         }
         this.table = new window.DataTable(this.tableHost.get(0), {
@@ -238,18 +239,38 @@ class BookingOperations {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    async equipment(action, item) {
-        const option = actions()[action];
-        if (option.fieldname) {
-            frappe.prompt({
+    equipment(row) {
+        const available = actions();
+        const [first] = row.actions;
+        const chooseAction = row.actions.length > 1;
+        const fields = chooseAction ? [{
+            fieldname: "action", label: __("Action"), fieldtype: "Select", default: first, reqd: 1,
+            options: row.actions.map(value => ({value, label: available[value].label})),
+        }] : [];
+        for (const action of row.actions) {
+            const option = available[action];
+            if (!option.fieldname) continue;
+            const condition = chooseAction ? `eval:doc.action === "${action}"` : undefined;
+            fields.push({
                 fieldname: option.fieldname, label: action === "transfer" ? __("Recipient") : __("Destination location"),
-                fieldtype: "Link", options: option.doctype, only_select: 1, ignore_link_validation: 1, reqd: 1,
-                get_query: () => ({query: choices + option.query, filters: {item, context: "move"}}),
-            }, values => this.performEquipment("equipment.transfer", {item, ...values}), option.label, option.label);
-            return;
+                fieldtype: "Link", options: option.doctype, only_select: 1, ignore_link_validation: 1,
+                reqd: Number(!chooseAction), depends_on: condition, mandatory_depends_on: condition,
+                get_query: () => ({query: choices + option.query, filters: {item: row.item, context: "move"}}),
+            });
+        }
+        if (!fields.length) return this.submitEquipment(first, row.item, available[first], {});
+        frappe.prompt(fields, values => {
+            const action = values.action || first;
+            return this.submitEquipment(action, row.item, available[action], values);
+        }, chooseAction ? __("Equipment handover") : available[first].label);
+    }
+
+    submitEquipment(action, item, option, values) {
+        if (option.fieldname) {
+            return this.performEquipment("equipment.transfer", {item, [option.fieldname]: values[option.fieldname]});
         }
         const args = action === "issue" ? {item} : {items: [item], condition: action === "damage" ? "Damage" : "Return"};
-        await this.performEquipment(option.method, args);
+        return this.performEquipment(option.method, args);
     }
 
     async performEquipment(method, args) {

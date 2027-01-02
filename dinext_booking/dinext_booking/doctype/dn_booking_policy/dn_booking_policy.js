@@ -4,7 +4,7 @@ frappe.ui.form.on("DN Booking Policy", {
         value.get_query = (_doc, cdt, cdn) => {
             const rule = locals[cdt]?.[cdn] || {};
             return {query: "dinext_booking.api.v1.choices.policy_values",
-                params: {setting: rule.setting, mode: rule.mode}, translate_values: false};
+                params: {setting: rule.setting, mode: rule.mode}};
         };
     },
 });

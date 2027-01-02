@@ -7,7 +7,6 @@ frappe.ui.form.on("DN Resource", {
         frm.get_field("features").grid.get_field("value").get_query = (_doc, cdt, cdn) => ({
             query: "dinext_booking.api.v1.choices.feature_value_options",
             params: {resource_type: frm.doc.resource_type, feature: locals[cdt]?.[cdn]?.feature},
-            translate_values: false,
         });
     },
     refresh(frm) {

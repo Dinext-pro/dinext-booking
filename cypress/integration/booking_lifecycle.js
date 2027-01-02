@@ -147,7 +147,9 @@ it("AT-17 returns one part of a bundle and preserves custody of the other equipm
     seed("partial_return").then(() => {
         openHandoverReport();
         cy.contains(".dn-operating .dt-row", data.other_label).should("contain", "Issued");
-        cy.contains(".dn-operating .dt-row", data.label).should("contain", "Issued").contains("button", /^Return$/).click();
+        cy.contains(".dn-operating .dt-row", data.label).should("contain", "Issued").contains("button", /^Actions$/).click();
+        cy.get('.modal:visible select[data-fieldname="action"]').select("return");
+        cy.get(".modal:visible .btn-modal-primary").click();
         cy.contains(".desk-alert", "Equipment operation recorded.").should("be.visible");
         cy.contains(".dn-operating .dt-row", data.label).should("not.exist");
         cy.contains(".dn-operating .dt-row", data.other_label).should("contain", "Issued");
