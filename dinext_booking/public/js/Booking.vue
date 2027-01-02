@@ -200,14 +200,15 @@
           </div>
           <div v-for="(line,i) in bundle" :key="line.key" class="dn-line">
             <strong>{{ line.label }}</strong><button type="button" @click="removeResource(i)" :aria-label="__('Remove resource')" :title="__('Remove resource')"><BookingIcon name="close" /></button>
-            <label v-if="coordinator">{{ __("Recipient") }}<input type="email" v-model="line.beneficiary" list="dn-team"></label>
+            <BookingRecipient v-if="byId.get(line.resource)?.can_book_for_others"
+              :value="line.beneficiary || ''" :resource="line.resource" :project="projectId || undefined"
+              @change="line.beneficiary = $event" />
             <label v-if="line.choices.includes('Relocation')">{{ __("Destination") }}
               <select v-model="line.destination"><option value="">{{ __("Use pickup location") }}</option>
                 <option v-for="dest in bundle.filter(d=>d.resource!==line.resource)" :key="dest.key" :value="dest.resource">{{ dest.label }}</option>
               </select>
             </label>
           </div>
-          <datalist id="dn-team"><option v-for="member in team" :key="member.id" :value="member.id">{{ member.label }}</option></datalist>
           <button v-if="team.length && coordinator" type="button" @click="suggestTeam"><BookingIcon name="people" />{{ __("Find nearby places for the team") }}</button>
           <label>{{ __("Purpose") }}<input v-model.trim="purpose" maxlength="140"></label>
           <label v-if="bundle.some(line=>line.choices.includes('Capacity'))">{{ __("Participants") }}<input type="number" v-model.number="participantCount" min="0"></label>
@@ -330,6 +331,7 @@
 import BookingIcon from "./BookingIcon.vue";
 import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from "vue";
 import BookingAvatar from "./BookingAvatar.vue";
+import BookingRecipient from "./BookingRecipient.vue";
 import {mapLabel} from "./map_math.mjs";
 import {__, call, datetimeParts, formatPeriod, formatTime, futureDefault, post, requestId} from "./client";
 

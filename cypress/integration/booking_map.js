@@ -19,21 +19,33 @@ function chooseSlot(hours = 0) {
 
 function uploadPdf(fixture, page) {
     cy.intercept("POST", "/api/method/" + API + "maps.upload").as("mapUpload");
-    cy.get('[data-cy="editor-file"]').selectFile({
+    cy.contains("label", "PDF page").find("input").clear().type(String(page)).blur();
+    uploadBackground({
         contents: Cypress.Buffer.from(fixture.pdf, "base64"),
         fileName: "booking-floor.pdf",
         mimeType: "application/pdf",
     });
-    cy.contains("label", "PDF page").find("input").clear().type(String(page));
-    cy.get('[data-cy="editor-upload"]').click();
     cy.wait("@mapUpload").its("response.body.message.processing_state").should("eq", "Pending");
     cy.get(PUBLISH, {timeout: 60000}).should("be.enabled");
+}
+
+function uploadBackground(file) {
+    cy.get('[data-cy="editor-upload"]').click();
+    cy.get('.modal:visible input[type="file"]').selectFile(file, {force: true});
+    cy.contains(".modal:visible .btn-primary", /^Upload$/).click();
+}
+
+function placeResources() {
+    cy.contains("button", /^Place in a grid$/).click();
+    cy.contains(".modal:visible .btn-primary", /^Place in a grid$/).click();
 }
 
 function editPlan(fixture) {
     cy.login(fixture.editor, fixture.password);
     cy.visit("/app/booking-plan-editor");
-    cy.get('[data-cy="editor-location"]').select(fixture.location);
+    cy.bookingLink('[data-cy="editor-location"]', fixture.location);
+    cy.get("#page-booking-plan-editor .page-head .title-text").should("be.visible");
+    cy.get("#page-booking-plan-editor .layout-main-section h1").should("not.exist");
     cy.get('[data-cy="editor-new"]').click();
     cy.get('[data-cy="plan-canvas"] canvas').should("exist");
     return cy.get(PLAN).invoke("val").should("not.be.empty");
@@ -191,7 +203,7 @@ it("AT-20 publishes a new background and preserves the original reservation reso
 it("AT-01 imports a selected PDF page, places resources in a grid and publishes the plan", () => {
     editPlan(data);
     uploadPdf(data, 2);
-    cy.contains("button", "Place in a grid").click();
+    placeResources();
     publishPlan();
     cy.login(data.portal, data.password);
     visitBooking();
@@ -202,11 +214,10 @@ it("AT-01 imports a selected PDF page, places resources in a grid and publishes 
 
 it("MAP-02 reports a corrupt background and leaves the visible plan intact", () => {
     editPlan(data).then(draft => {
-        cy.get('[data-cy="editor-file"]').selectFile({
+        uploadBackground({
             contents: Cypress.Buffer.from("Invalid PNG image"),
             fileName: "invalid.png", mimeType: "image/png",
         });
-        cy.get('[data-cy="editor-upload"]').click();
         cy.contains("The background could not be processed.", {timeout: 60000}).should("be.visible");
         cy.get(PUBLISH).should("be.disabled");
         cy.call(API + "maps.get_published", {location: data.location}).its("body.message.id").should("not.eq", draft);
@@ -312,8 +323,8 @@ describe("Bulk placement", () => {
 
     it("MAP-06 publishes 30 unique resource links and placements in one grid", () => {
         editPlan(batch);
-        cy.contains("button", "Place in a grid").click();
-        cy.contains("button", "Place in a grid").click();
+        placeResources();
+        placeResources();
         cy.contains('[role="status"]', "All matching resources are already on the plan.").should("be.visible");
         publishPlan();
         cy.login(batch.portal, batch.password);

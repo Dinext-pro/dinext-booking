@@ -19,3 +19,19 @@ Cypress.Commands.add("call", (method, args={}, type="GET", csrf) => {
         return request(token);
     });
 });
+
+Cypress.Commands.add("bookingLink", (selector, name) => {
+    cy.get(selector).should("be.enabled").clear().type(name, {parseSpecialCharSequences: false});
+    return cy.get(selector).closest(".frappe-control").find(".awesomplete [role=option]:visible")
+        .filter((_, node) => node.ownerDocument.defaultView.$(node).data("item.autocomplete")?.value === name)
+        .should("have.length", 1).click();
+});
+
+Cypress.Commands.add("bookingReportDates", (from, to = from) => {
+    for (const [fieldname, date] of [["from_date", from], ["to_date", to]]) {
+        cy.window().then(win => {
+            const page = win.frappe.pages["booking-operations"].page;
+            return page.fields_dict[fieldname].set_value(date);
+        });
+    }
+});

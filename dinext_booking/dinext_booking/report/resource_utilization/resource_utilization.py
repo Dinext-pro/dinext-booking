@@ -16,6 +16,8 @@ def execute(filters=None):
         {"label": _("Planned Utilization"), "fieldname": "planned_percent", "fieldtype": "Percent", "width": 150},
         {"label": _("Recorded Utilization"), "fieldname": "recorded_percent", "fieldtype": "Percent", "width": 150},
     ]
-    if not (values.location and values.from_date and values.to_date):
+    if not values.location:
+        return columns, [], _("Select a location")
+    if not (values.from_date and values.to_date):
         return columns, []
     return columns, utilization(Access(actor()), values.location, values.from_date, values.to_date, values.resource_type)

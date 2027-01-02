@@ -79,8 +79,10 @@ it("AT-10 checks every submitted recipient before booking any position", () => {
         cy.get('[data-cy="booking-add"]').click();
     }
     if (data.project) {
-        cy.get("#dn-team option").should("have.length", 2);
-        cy.get("#dn-team option").filter((_, node) => node.value === data.fixture.restricted).should("have.length", 1);
+        cy.get('[data-cy="booking-recipients"]').eq(0).find("option").should(options => {
+            const eligible = [...options].map(option => option.value);
+            expect(eligible).to.include(data.fixture.portal).and.not.to.include(data.fixture.restricted);
+        });
     }
     cy.get('.dn-bundle input[type="email"]').eq(0).type(data.fixture.portal);
     cy.get('.dn-bundle input[type="email"]').eq(1).type(data.fixture.restricted);

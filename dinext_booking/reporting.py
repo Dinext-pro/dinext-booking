@@ -5,12 +5,12 @@ from datetime import datetime, time, timedelta
 
 import frappe
 from dinext_booking.i18n import _
-from frappe.utils import getdate
+from frappe.utils import get_system_timezone, getdate
 
 from .access import Access
 from .availability import query
-from .catalog import viewable_resources, visible_resources
-from .core import as_local, from_input, iso, json_value, now
+from .catalog import capabilities, viewable_resources, visible_resources
+from .core import as_local, from_input, iso, json_value, now, tz
 from .policies import WEEKDAYS, effective, location_timezone, locations, seconds_in_day
 
 
@@ -177,14 +177,37 @@ def utilization(scope, location, from_date, to_date, resource_type=None):
     return data
 
 
+RESOURCE_REPORTS = {"queue", "assignments", "closures", "incidents"}
+
+
+def report_operations(kind):
+    if kind == "usage":
+        return ("View Reports",)
+    if kind in RESOURCE_REPORTS:
+        return ("View Reports", "Manage Resources")
+    return ("View Reports", "Operate" if kind == "equipment" else "Manage Bookings")
+
+
+def can_open_report(scope, location, kind):
+    return (kind not in RESOURCE_REPORTS or scope.can("View", location)) and any(
+        scope.can(operation, location) for operation in report_operations(kind)
+    )
+
+
 def operations(scope, location, from_date, to_date, kind=None):
-    term = "Operate" if kind == "equipment" else "Manage Bookings"
-    if not (scope.can("View Reports", location) or scope.can(term, location)):
-        scope.require(term, location)
+    if not can_open_report(scope, location, kind):
+        frappe.throw(_("You do not have access to this operation or location."), frappe.PermissionError)
     days, zone = _days(location, from_date, to_date)
     start, end = _bounds(days, zone)
-    resources = {r.name: r for r in visible_resources(scope, location) if (
-        scope.can("View Reports", r.booking_location, r) or scope.can(term, r.booking_location, r)
+    terms = report_operations(kind)
+    if kind in RESOURCE_REPORTS:
+        existing = frappe.get_all("DN Resource", filters={"booking_location": location},
+                                  fields=["name", "display_name", "resource_type", "booking_location"])
+        term = "View Reports" if scope.can("View Reports", location) else "Manage Resources"
+        resources = {r.name: r for r in existing if scope.can("View", location, r) and scope.can(term, location, r)}
+        return resource_operations(kind, location, zone, start, end, resources)
+    resources = {r.name: r for r in visible_resources(scope, location) if any(
+        scope.can(term, r.booking_location, r) for term in terms
     )}
     status = {
         "equipment": ("Confirmed", "Issued", "Overdue"),
@@ -195,13 +218,85 @@ def operations(scope, location, from_date, to_date, kind=None):
         (t.starts_at < end) & ((t.ends_at > start) | t.status.isin(("Issued", "Overdue")))
         & (t.status.isin(status) if status else t.status.isnotnull())
     ))
-    result = []
+    result, zones = [], {location: zone}
     for item in data:
         r = resources[item.resource]
+        beneficiary = item.beneficiary
+        term = terms[-1]
         if kind == "equipment" and not json_value(item.policy_snapshot).get("handover"):
             continue
+        can_act = scope.can(term, r.booking_location, r)
+        if item.booking_location != r.booking_location and not (
+            scope.can("View", item.booking_location, r) and any(
+                scope.can(action, item.booking_location, r) for action in terms
+            )
+        ):
+            continue
+        actions = []
+        if kind == "equipment" and can_act:
+            flags = capabilities(r.resource_type)
+            current, holder = frappe.get_cached_value("DN Resource", r.name, ["current_location", "current_holder"])
+            current = current or r.pickup_location or r.booking_location
+            can_handle = current == r.booking_location or scope.can("Operate", current)
+            if item.status == "Confirmed" and can_handle and "Handover" in flags:
+                actions.append("issue")
+            if item.status in ("Issued", "Overdue"):
+                beneficiary = holder or beneficiary
+                if can_handle:
+                    actions.extend(("return", "damage"))
+                    if "Transfer" in flags:
+                        actions.append("transfer")
+                if "Relocation" in flags:
+                    actions.append("move")
+        if item.booking_location not in zones:
+            zones[item.booking_location] = location_timezone(
+                item.booking_location, ancestors=scope.ancestors(item.booking_location)
+            )
         result.append({"booking": item.booking, "item": item.name, "resource": r.name, "label": r.display_name,
                        "starts_at": iso(item.starts_at), "ends_at": iso(item.ends_at), "status": item.status,
-                       "beneficiary": frappe.db.get_value("User", item.beneficiary, "full_name")
-                       if scope.can(term, r.booking_location, r) else None})
+                       "beneficiary": frappe.get_cached_value("User", beneficiary, "full_name")
+                       if can_act else None, "actions": actions,
+                       "timezone": zones[item.booking_location]})
     return sorted(result, key=lambda i: (i["starts_at"], i["resource"]))
+
+
+def resource_operations(kind, location, zone, start, end, resources):
+    """Project the selected location's configuration and exception records."""
+    if kind == "assignments":
+        rows = query("DN Assignment", "resource", resources, ["name", "resource", "valid_from", "valid_until"],
+                     where=lambda t: (
+            (t.enabled == 1) & (t.valid_from.isnull() | (t.valid_from < end))
+            & (t.valid_until.isnull() | (t.valid_until > start))
+        ))
+        for row in rows:
+            row.update(starts_at=row.valid_from, ends_at=row.valid_until, status="Assigned")
+    elif kind == "incidents":
+        # Creation is a Frappe timestamp in the site's time zone.
+        system_zone = get_system_timezone()
+        local_start, local_end = [as_local(point, system_zone).replace(tzinfo=None) for point in (start, end)]
+        rows = query("DN Resource Incident", "resource", resources, ["name", "resource", "status", "creation"],
+                     where=lambda t: (
+            (t.creation >= local_start) & (t.creation < local_end)
+        ))
+        for row in rows:
+            row.update(starts_at=from_input(row.creation.replace(tzinfo=tz(system_zone))), ends_at=None)
+    elif kind == "closures":
+        rows = query("DN Closure", "booking_location", [location], where=lambda t: (
+            (t.enabled == 1) & (t.starts_at < end) & (t.ends_at > start)
+        ))
+        for row in rows:
+            row.status = "Closed"
+    else:
+        rows = query("DN Waitlist Entry", "booking_location", [location], where=lambda t: (
+            (t.starts_at < end) & (t.ends_at > start)
+        ))
+        for row in rows:
+            row.resource = row.offered_resource or row.resource
+    return [
+        {"item": row.name, "resource": row.resource,
+         "label": resources[row.resource].display_name if row.resource else location,
+         "starts_at": iso(row.starts_at), "ends_at": iso(row.ends_at), "status": row.status,
+         "timezone": zone}
+        for row in sorted(rows, key=lambda row: (row.starts_at or datetime.min, row.name))
+        if not row.resource or row.resource in resources
+    ]

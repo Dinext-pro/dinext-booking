@@ -16,16 +16,24 @@
     },
     {
       "fieldname": "value",
-      "fieldtype": "Data",
+      "fieldtype": "Autocomplete",
       "label": "Value",
       "reqd": 1,
       "in_list_view": 1,
-      "columns": 5
+      "columns": 5,
+      "description": "For a multiple-choice characteristic, open the row to choose values."
+    },
+    {
+      "fieldname": "choose_values",
+      "fieldtype": "Button",
+      "label": "Choose characteristic values",
+      "hidden": 1
     }
   ],
   "field_order": [
     "feature",
-    "value"
+    "value",
+    "choose_values"
   ],
   "permissions": [],
   "sort_field": "modified",
