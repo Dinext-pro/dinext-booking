@@ -45,6 +45,7 @@ class BookingOperations {
     constructor(page) {
         this.page = page;
         this.generation = 0;
+        this.locationQuery = 0;
         this.rows = [];
         this.reports = [
             {value: "all", label: __("Bookings")}, {value: "arrivals", label: __("Expected arrivals")},
@@ -111,18 +112,19 @@ class BookingOperations {
         this.loaded = true;
         this.kind = this.report.get_value();
         const kind = this.kind;
+        const query = ++this.locationQuery;
         this.location.$input.cache = {};
         this.location.awesomplete.close();
         this.type.toggle(kind === "usage");
         this.clearResults();
         try {
             const locations = await call("choices.location_options", {context: "reports", kind});
-            if (this.report.get_value() !== kind) return;
+            if (query !== this.locationQuery || this.location.$input.is(":focus")) return;
             if (!locations.some(option => option.id === this.location.get_value())) {
                 await this.location.set_value(locations.length === 1 ? locations[0].id : "");
             }
         } catch (error) {
-            if (this.report.get_value() === kind) this.showError(error);
+            if (query === this.locationQuery) this.showError(error);
         }
     }
 
