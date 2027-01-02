@@ -57,7 +57,10 @@ frappe.ui.form.on("DN Resource Feature Value", {
         }
         frappe.prompt({
             fieldname: "values", label: __("Value"), fieldtype: "MultiSelectList",
-            get_data: () => definition.options, default: Array.isArray(saved) ? saved : [],
+            placeholder: __("Select"),
+            input_class: "w-100",
+            get_data: () => definition.options.map(option => ({...option, description: ""})),
+            default: Array.isArray(saved) ? saved : [],
         }, ({values}) => frappe.model.set_value(cdt, cdn, "value", JSON.stringify(values || [])),
         __("Choose characteristic values"));
     },

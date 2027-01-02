@@ -54,5 +54,6 @@
   "autoname": "hash",
   "title_field": "display_name",
   "allow_import": 1,
-  "track_changes": 1
+  "track_changes": 1,
+  "show_title_field_in_link": 1
 }
